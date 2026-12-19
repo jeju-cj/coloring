@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.2.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.3.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -47,7 +47,7 @@ function show(v) { for (const id of ['home', 'catView', 'worksView', 'editor']) 
 async function renderHome() {
   let list = []; try { list = (await DB.all()) || []; } catch (e) {}
   list.sort((a, b) => b.updated - a.updated);
-  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.items[0].id]}" alt=""></span><span><b>${esc(c.name)} 그리기</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
+  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.items[0].id]}" alt=""></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
     `<button class="mi ph" id="tPhoto"><span class="mp">${camIcon}</span><span><b>내 사진으로 만들기</b><small>사진을 색칠 도안으로 바꿔요</small></span></button>` +
     `<button class="mi go" id="tWorks"><span class="mp">${list[0] && list[0].thumb ? `<img src="${list[0].thumb}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'}</span><span><b>이어하기</b><small>${list.length ? `그리다 만 그림 ${list.length}장` : '아직 그리다 만 그림이 없어요'}</small></span></button>`;
 }
@@ -124,9 +124,26 @@ function renderTin() {
   $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
   $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); });
-$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); });
-$('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref(); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+/* 굵기 보기: 슬라이더 옆 동그라미, 움직이는 동안 화면 가운데 실제 크기, 칠하는 동안 손가락 위치에 붓 크기 */
+function brushPx() { return S ? E.TOOLS[tool].size * sizeMul * S.unit * T.s : 10 * sizeMul; }
+function tint() { return tool === 'eraser' ? '#ffffff' : color; }
+function updSize() {
+  const d = Math.max(3, brushPx()), i = $('szp').firstChild, k = Math.min(34, d);
+  i.style.width = i.style.height = k + 'px'; i.style.background = tint(); i.style.boxShadow = 'inset 0 0 0 1px rgba(0,0,0,.25)';
+  $('szp').title = d > 34 ? '실제로는 더 커요' : '';
+}
+let szT = 0;
+$('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref(); updSize();
+  const b = $('szBig'), d = Math.max(4, brushPx()); b.style.width = b.style.height = d + 'px'; b.style.background = tint() + 'aa'; b.style.display = 'block';
+  clearTimeout(szT); szT = setTimeout(() => { b.style.display = 'none'; }, 900); });
+const ring = $('ring');
+function showRing(cx, cy) { const r = stage.getBoundingClientRect(), d = Math.max(4, brushPx()), i = ring.firstChild, ic = ring.lastChild;
+  ring.style.transform = `translate(${cx - r.left}px,${cy - r.top}px)`; i.style.width = i.style.height = d + 'px';
+  ic.style.left = (d / 2 + 4) + 'px'; ic.style.top = (-d / 2 - 38) + 'px'; ring.style.display = 'block'; }
+function ringIcon() { ring.lastChild.innerHTML = toolIcon(tool, color); }
+function hideRing() { ring.style.display = 'none'; }
 $('bClip').addEventListener('click', () => { clip = !clip; $('bClip').setAttribute('aria-pressed', clip); savePref(); toast(clip ? '선 밖으로 안 나가게 칠해요' : '자유롭게 칠해요'); });
 let panelMin = false; try { panelMin = localStorage.getItem('jc-panel') === 'min'; } catch (e) {}
 function syncPanel() { $('panel').classList.toggle('min', panelMin); $('bHide').setAttribute('aria-expanded', !panelMin); $('hideTxt').textContent = panelMin ? `도구 펼치기 · ${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}` : '도구 숨기기'; }
@@ -153,7 +170,7 @@ $('bBack').addEventListener('click', closeEditor);
 
 /* view transform */
 let T = { x: 0, y: 0, s: 1, fit: 1 };
-function applyT() { wrap.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.s})`; }
+function applyT() { wrap.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.s})`; if (typeof updSize === 'function') updSize(); }
 function fit() { if (!S) return; const r = stage.getBoundingClientRect(); const s = Math.min(r.width / S.W, r.height / S.H) * 0.95; T = { s, fit: s, x: (r.width - S.W * s) / 2, y: (r.height - S.H * s) / 2 }; applyT(); }
 $('bFit').addEventListener('click', fit);
 addEventListener('resize', () => { if (S) fit(); });
@@ -239,9 +256,9 @@ function endStroke(commit) { if (!live) return; const L = live;
 const ptrs = new Map(); let gest = null, pinch = null, lock = false;
 stage.addEventListener('pointerdown', e => {
   if (!S) return; stage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptrs.size === 1 && !lock) { gest = { x0: e.clientX, y0: e.clientY, t0: performance.now(), lt: performance.now(), lx: e.clientX, ly: e.clientY, pts: [toDoc(e.clientX, e.clientY)], started: false }; }
+  if (ptrs.size === 1 && !lock) { gest = { x0: e.clientX, y0: e.clientY, t0: performance.now(), lt: performance.now(), lx: e.clientX, ly: e.clientY, pts: [toDoc(e.clientX, e.clientY)], started: false }; ringIcon(); showRing(e.clientX, e.clientY); }
   else if (ptrs.size === 2) {
-    if (live) endStroke(false); gest = null; lock = true;
+    if (live) endStroke(false); gest = null; lock = true; hideRing();
     const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, T: { ...T } };
   }
 });
@@ -253,6 +270,7 @@ stage.addEventListener('pointermove', e => {
     T.s = s; T.x = (cx - r.left) - ((pinch.cx - r.left) - pinch.T.x) * k; T.y = (cy - r.top) - ((pinch.cy - r.top) - pinch.T.y) * k; applyT(); return;
   }
   if (!gest) return;
+  showRing(e.clientX, e.clientY);
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of evs) {
     const p = toDoc(ev.clientX, ev.clientY);
@@ -262,7 +280,7 @@ stage.addEventListener('pointermove', e => {
   const now = performance.now(), sp = Math.hypot(e.clientX - gest.lx, e.clientY - gest.ly) / Math.max(1, now - gest.lt); gest.lt = now; gest.lx = e.clientX; gest.ly = e.clientY;
 });
 function up(e) {
-  if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); hideRing();
   if (pinch) { if (ptrs.size < 2) pinch = null; if (ptrs.size === 0) lock = false; return; }
   if (ptrs.size === 0) lock = false;
   if (!gest) return; const g = gest; gest = null;
@@ -317,10 +335,18 @@ $('pFile').addEventListener('change', async e => {
   $('pBody').hidden = false; $('pClose').hidden = true; runPhoto();
 });
 $('pLv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pLv = +b.dataset.l; [...$('pLv').children].forEach(x => x.classList.toggle('sel', x === b)); runPhoto(); });
+let pRun = 0;
 async function runPhoto() {
-  if (!pImg) return; const steps = ['', '색을 나누는 중', '칸을 정리하는 중', '선을 그리는 중', ''];
-  $('pGo').disabled = true; $('pMsg').textContent = '도안으로 바꾸는 중…';
-  pLine = await PHOTO.convert(pImg, pLv, 1600, s => { if (steps[s]) $('pMsg').textContent = steps[s] + '…'; });
+  if (!pImg) return; const my = ++pRun;
+  $('pGo').disabled = true; $('pMsg').textContent = '사진을 살펴보는 중…';
+  let line;
+  try {
+    line = await PHOTO.convert(pImg, pLv, 1600, () => {}, p => { if (my === pRun) $('pMsg').textContent = `물체 윤곽을 찾는 중… ${Math.round(p * 100)}%`; });
+  } catch (err) {
+    if (my === pRun) $('pMsg').textContent = '도안을 만들지 못했어요. 처음 한 번은 인터넷이 연결돼 있어야 해요. 다시 눌러 주세요.';
+    return;
+  }
+  if (my !== pRun) return; pLine = line;
   const pv = $('pPrev'); pv.width = pLine.width / 2; pv.height = pLine.height / 2; pv.getContext('2d').drawImage(pLine, 0, 0, pv.width, pv.height);
   $('pMsg').textContent = '마음에 들면 아래 버튼을 눌러요. 단계를 바꿔 볼 수도 있어요.'; $('pGo').disabled = false;
 }
