@@ -3,7 +3,7 @@
 'use strict';
 const SAVEFX = (() => {
   const BASE = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/[^/]*$/, '') : '';
-  const VER = '1';
+  const VER = '2';
   const MODES = [
     { id: 'shot', name: '그대로' },
     { id: 'easel', name: '이젤' },
@@ -11,14 +11,16 @@ const SAVEFX = (() => {
     { id: 'frame', name: '액자' },
     { id: 'card', name: '엽서' },
     { id: 'book', name: '스케치북' },
+    { id: 'window', name: '제주 창가' },
   ];
   // 사진 크기와 종이 네 모서리(왼위·오른위·오른아래·왼아래), 종이의 가장 밝은 색
   const SC = {
-    easel: { w: 1156, h: 1440, q: { p: [[297.82, 228.87], [850.06, 215.18], [853.23, 769.06], [277.42, 769.69]] }, ref: [236, 236, 236], m: 0.075 },
-    table: { w: 1156, h: 1440, q: { p: [[111.93, 204.59], [883.71, 135.63], [970.16, 1170.63], [195.72, 1227.87]] }, ref: [242, 242, 245], m: 0.06 },
-    frame: { w: 1156, h: 1440, q: { p: [[367.35, 398.79], [781.16, 393.02], [781.16, 978.34], [377.94, 978.21]] }, ref: [235, 236, 240], m: 0.015 },
-    card: { w: 1156, h: 1440, q: { p: [[230.01, 314.49], [831.99, 263.54], [907.42, 1154.6], [305.81, 1202.07]] }, ref: [234, 233, 228], m: 0.07 },
-    book: { w: 1440, h: 1156, q: { L: [[158.77, 181.2], [653.83, 176.51], [652.94, 925.48], [160.92, 922.82]], p: [[701.24, 179.43], [1185.21, 177.53], [1193.2, 922.25], [709.48, 926.43]] }, ref: [233, 233, 234], m: 0.075 },
+    easel: { w: 1440, h: 1080, q: { p: [[704.13, 214.06], [1160.69, 202.41], [1143.22, 784.4], [673.74, 766.59]] }, ref: [235, 235, 230], m: 0.075, blur: 0.5 },
+    table: { w: 1440, h: 1080, q: { p: [[212.37, 150.08], [1214.97, 146.7], [1220.88, 892.53], [210.85, 895.4]] }, ref: [240, 236, 224], m: 0.07, blur: 0.9 },
+    frame: { w: 1440, h: 1080, q: { p: [[528.39, 278.97], [899.62, 278.97], [899.62, 805.25], [528.39, 805.25]] }, ref: [236, 235, 230], m: 0.015, blur: 0.5 },
+    card: { w: 1440, h: 1080, q: { p: [[418.41, 151.01], [988.0, 116.74], [1043.37, 950.43], [473.87, 982.34]] }, ref: [234, 234, 229], m: 0.07, blur: 0.5 },
+    book: { w: 1440, h: 1080, q: { L: [[56.38, 123.24], [644.88, 118.51], [638.97, 961.07], [58.75, 960.23]], p: [[699.91, 119.69], [1295.16, 119.02], [1295.66, 958.2], [708.52, 960.23]] }, ref: [235, 235, 234], m: 0.075, blur: 0.9 },
+    window: { w: 1440, h: 1080, q: { p: [[503.49, 228.24], [990.53, 212.45], [949.34, 925.36], [446.18, 879.95]] }, ref: [235, 231, 225], m: 0.065, blur: 0.5 },
   };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const imgs = {};
@@ -60,7 +62,7 @@ const SAVEFX = (() => {
   function sheet(q, art, o) { // o: { m, bottom(하단 여백 비율), draw(x, W, H, box) }
     const [pw, ph] = paperSize(q), k = 1.6, W = Math.round(pw * k), H = Math.round(ph * k), c = mk(W, H), x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    if (art) { const m = (o.m || 0) * W, bottom = (o.bottom || 0) * H, aw = W - 2 * m, ah = H - 2 * m - bottom, s = Math.min(aw / art.width, ah / art.height), dw = art.width * s, dh = art.height * s;
+    if (art) { const m = (o.m || 0) * Math.min(W, H), bottom = (o.bottom || 0) * H, aw = W - 2 * m, ah = H - 2 * m - bottom, s = Math.min(aw / art.width, ah / art.height), dw = art.width * s, dh = art.height * s;
       const bx = (W - dw) / 2, by = m + (ah - dh) / 2; x.drawImage(art, bx, by, dw, dh); o.box = [bx, by, dw, dh]; }
     if (o.draw) o.draw(x, W, H, o.box);
     return c;
@@ -72,7 +74,7 @@ const SAVEFX = (() => {
   async function photo(id, art, o = {}) {
     const S = SC[id], [bg, mask] = await Promise.all([load('scenes/' + id + '.jpg'), load('scenes/' + id + '_m.png')]);
     const W = S.w, H = S.h, c = mk(W, H), x = c.getContext('2d'); x.drawImage(bg, 0, 0, W, H);
-    const layer = mk(W, H), lx = layer.getContext('2d'); lx.filter = 'blur(0.45px)';
+    const layer = mk(W, H), lx = layer.getContext('2d'); lx.filter = `blur(${S.blur || 0.5}px)`;
     for (const [k, q] of Object.entries(S.q)) {
       let sh;
       if (id === 'card') sh = sheet(q, art, { m: S.m, bottom: 0.15, draw: (x2, W2, H2, box) => {
