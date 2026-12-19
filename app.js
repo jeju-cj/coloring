@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.8.1'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.8.2'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -394,8 +394,15 @@ async function saveImage(c, name) { // c: 저장할 캔버스. 진행 게이지�
   catch (e) { SAVING.fail(''); showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); }
 }
 /* 저장 모드 고르기: 그대로 / 이젤 / 테이블 / 액자 / 엽서 / 스케치북 */
-const MODE = { art: null, cache: {}, cur: 'shot', job: 0, opts: null };
-try { MODE.cur = localStorage.getItem('jc-savemode') || 'shot'; } catch (e) {}
+const MODE = { art: null, cache: {}, cur: 'shot', job: 0, opts: null, base: null, show: { title: true, date: true, seal: true } };
+try { MODE.cur = localStorage.getItem('jc-savemode') || 'shot'; Object.assign(MODE.show, JSON.parse(localStorage.getItem('jc-saveopts') || '{}')); } catch (e) {}
+function modeOpts() { const b = MODE.base, sh = MODE.show; return { title: sh.title ? ($('mTitle').value.trim() || '') : '', date: sh.date ? b.date : '', seal: sh.seal ? b.seal : null }; }
+function syncOpt() { $('mOpt').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!MODE.show[b.dataset.o] && !(b.dataset.o === 'seal' && !MODE.base.seal))); $('mTitle').hidden = !MODE.show.title; }
+function optChanged() { try { localStorage.setItem('jc-saveopts', JSON.stringify(MODE.show)); } catch (e) {} MODE.opts = modeOpts(); MODE.cache = {}; syncOpt(); showMode(MODE.cur); }
+$('mOpt').addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (!b) return; const k = b.dataset.o;
+  if (k === 'seal' && !MODE.base.seal) { toast('내 설정에서 작가 이름이나 서명을 넣으면 낙관을 쓸 수 있어요', 3000); return; }
+  MODE.show[k] = !MODE.show[k]; optChanged(); });
+let titleT = 0; $('mTitle').addEventListener('input', () => { clearTimeout(titleT); titleT = setTimeout(() => { MODE.opts = modeOpts(); MODE.cache = {}; showMode(MODE.cur); }, 450); });
 async function sealImg() {
   if (typeof STAMP === 'undefined') return null; const me = STAMP.me(); if (!me) return null;
   if (me.kind === 'sign' && me.sign) { try { const i = new Image(); i.src = me.sign; await i.decode(); return i; } catch (e) { return null; } }
@@ -416,7 +423,8 @@ $('bSave').addEventListener('click', async () => {
   if ((typeof STAMP !== 'undefined')) STAMP.commit(); saveNow();
   MODE.art = await composite(); MODE.cache = {};
   const d = new Date(), me = (typeof STAMP !== 'undefined') ? STAMP.me() : null;
-  MODE.opts = { title: S.rec.name || '', date: `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`, author: me && me.name ? me.name : '', seal: await sealImg() };
+  MODE.base = { date: `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`, seal: await sealImg() };
+  $('mTitle').value = S.rec.name || ''; MODE.opts = modeOpts(); syncOpt();
   const th = MODE.art, tc = E.mk(124, Math.round(124 * th.height / th.width)); tc.getContext('2d').drawImage(th, 0, 0, tc.width, tc.height); const artThumb = tc.toDataURL('image/jpeg', .8);
   $('mRow').innerHTML = SAVEFX.MODES.map(m => `<button data-m="${m.id}" aria-pressed="false"><img src="${m.id === 'shot' ? artThumb : SAVEFX.thumb(m.id)}" alt="">${m.name}</button>`).join('');
   if (!SAVEFX.MODES.some(m => m.id === MODE.cur)) MODE.cur = 'shot';
@@ -425,7 +433,8 @@ $('bSave').addEventListener('click', async () => {
 $('mRow').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) showMode(b.dataset.m); });
 $('mClose').addEventListener('click', () => { $('modeSheet').hidden = true; MODE.job++; });
 $('mGo').addEventListener('click', async () => {
-  if (!S || SAVING.busy) return; const id = MODE.cur, nm = (SAVEFX.MODES.find(m => m.id === id) || {}).name || '';
+  if (!S || SAVING.busy) return; clearTimeout(titleT); const o = modeOpts(); if (o.title !== MODE.opts.title) { MODE.opts = o; MODE.cache = {}; }
+  const id = MODE.cur, nm = (SAVEFX.MODES.find(m => m.id === id) || {}).name || '';
   $('modeSheet').hidden = true; SAVING.start(); SAVING.set(15); await SAVING.frame();
   try { const c = await modeCanvas(id); SAVING.set(40);
     await saveImage(c, `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}${id === 'shot' ? '' : '_' + nm}.png`); }

@@ -70,26 +70,27 @@ const SAVEFX = (() => {
   const SERIF = '"Noto Serif KR", serif', BRUSH = '"Nanum Brush Script", cursive';
   function drawSeal(x, seal, cx, cy, size) { if (!seal) return; const k = size / Math.max(seal.width, seal.height); x.save(); x.globalCompositeOperation = 'multiply'; x.drawImage(seal, cx - seal.width * k / 2, cy - seal.height * k / 2, seal.width * k, seal.height * k); x.restore(); }
 
+  // 그림 아래 한 줄: 왼쪽에 문구, 오른쪽에 날짜와 낙관 (켜 둔 것만)
+  function caption(x, box, cy, o, k = 1) {
+    const bw = box[2], sz = bw * 0.085 * k, right = box[0] + bw;
+    x.save(); x.textBaseline = 'middle';
+    if (o.title) { x.fillStyle = '#3d3632'; x.textAlign = 'left'; x.font = `600 ${Math.round(bw * 0.042 * k)}px ${SERIF}`; x.fillText(o.title, box[0] + bw * 0.01, cy, bw * 0.5); }
+    let rx = right - bw * 0.01;
+    if (o.seal) { drawSeal(x, o.seal, rx - sz / 2, cy, sz); rx -= sz + bw * 0.025; }
+    if (o.date) { x.fillStyle = '#5f5a55'; x.textAlign = 'right'; x.font = `${Math.round(bw * 0.05 * k)}px ${BRUSH}`; x.fillText(o.date, rx, cy + bw * 0.004); }
+    x.restore();
+  }
   // ---------- 합성: 그림 × (사진 속 종이 밝기) ----------
   async function photo(id, art, o = {}) {
     const S = SC[id], [bg, mask] = await Promise.all([load('scenes/' + id + '.jpg'), load('scenes/' + id + '_m.png')]);
     const W = S.w, H = S.h, c = mk(W, H), x = c.getContext('2d'); x.drawImage(bg, 0, 0, W, H);
     const layer = mk(W, H), lx = layer.getContext('2d'); lx.filter = `blur(${S.blur || 0.5}px)`;
+    const cap = !!(o.title || o.date || o.seal);
     for (const [k, q] of Object.entries(S.q)) {
       let sh;
-      if (id === 'card') sh = sheet(q, art, { m: S.m, bottom: 0.15, draw: (x2, W2, H2, box) => {
-        const by = box[1] + box[3] + H2 * 0.03, lx0 = box[0] + W2 * 0.005;
-        x2.fillStyle = '#3d3632'; x2.textBaseline = 'top'; x2.font = `600 ${Math.round(H2 * 0.034)}px ${SERIF}`; x2.fillText(o.title || '', lx0, by);
-        x2.fillStyle = '#6a6058'; x2.font = `${Math.round(H2 * 0.042)}px ${BRUSH}`; x2.fillText(o.date || '', lx0, by + H2 * 0.05);
-        const sz = H2 * 0.085, sx = box[0] + box[2] - sz / 2; drawSeal(x2, o.seal, sx, by + sz * 0.55, sz);
-        if (o.author) { x2.fillStyle = '#5a5048'; x2.font = `500 ${Math.round(H2 * 0.024)}px ${SERIF}`; x2.textAlign = 'right'; x2.fillText(o.author, sx - sz * 0.62, by + sz * 0.35); x2.textAlign = 'left'; }
-      } });
-      else if (k === 'L') sh = sheet(q, null, { draw: (x2, W2, H2) => {
-        const r = W2 * 0.12, by = H2 * 0.83;
-        x2.fillStyle = '#55555e'; x2.globalAlpha = .9; x2.font = `${Math.round(H2 * 0.05)}px ${BRUSH}`; x2.textAlign = 'right'; x2.textBaseline = 'middle'; x2.fillText(o.date || '', W2 - r - H2 * 0.09, by); x2.globalAlpha = 1;
-        drawSeal(x2, o.seal, W2 - r - H2 * 0.03, by, H2 * 0.075);
-      } });
-      else sh = sheet(q, art, { m: S.m });
+      if (id === 'card') sh = sheet(q, art, { m: S.m, bottom: cap ? 0.13 : 0.05, draw: cap ? (x2, W2, H2, box) => caption(x2, box, box[1] + box[3] + H2 * 0.065, o, 1.15) : null });
+      else if (k === 'L') sh = sheet(q, null, { draw: cap ? (x2, W2, H2) => caption(x2, [W2 * 0.12, 0, W2 * 0.76, 0], H2 * 0.83, o, 1.3) : null });
+      else sh = sheet(q, art, { m: S.m, bottom: cap && id !== 'book' ? 0.085 : 0, draw: cap && id !== 'book' ? (x2, W2, H2, box) => caption(x2, box, box[1] + box[3] + H2 * 0.045, o, 1) : null });
       warp(lx, sh, q);
     }
     // 종이 부분만, 사진의 밝기·그림자를 곱해서 얹기
@@ -116,8 +117,13 @@ const SAVEFX = (() => {
   }
   let lastArt = null, lastW = null;
   async function render(mode, art, o = {}) {
-    if (mode === 'shot' || !SC[mode]) { const c = mk(art.width, art.height); c.getContext('2d').drawImage(art, 0, 0); return c; }
     if (document.fonts && document.fonts.load) { try { await Promise.all([document.fonts.load(`600 40px ${SERIF}`), document.fonts.load(`40px ${BRUSH}`)]); } catch (e) {} }
+    if (mode === 'shot' || !SC[mode]) { // 그대로: 켜 둔 문구·날짜·낙관은 그림 아래 흰 띠에
+      const cap = !!(o.title || o.date || o.seal), band = cap ? Math.round(art.height * 0.075) : 0, c = mk(art.width, art.height + band), x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(art, 0, 0);
+      if (cap) caption(x, [art.width * 0.04, 0, art.width * 0.92, 0], art.height + band * 0.5, o, 0.9);
+      return c;
+    }
     if (lastArt !== art) { lastArt = art; lastW = whiten(art); }
     return photo(mode, lastW, o);
   }

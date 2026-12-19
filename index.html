@@ -169,6 +169,12 @@ h2{font-size:19px;margin:26px 0 10px}
 .mrow img{width:62px;height:74px;object-fit:cover;border-radius:10px;border:3px solid transparent;display:block}
 .mrow button[aria-pressed="true"]{color:var(--ink);font-weight:700}
 .mrow button[aria-pressed="true"] img{border-color:var(--acc)}
+.mopt{display:flex;gap:8px;margin:2px 0 8px}
+.mopt button{flex:1;min-height:40px;border-radius:999px;border:2px solid var(--line,#e2ddd4);background:var(--card);color:var(--sub);font-weight:700;font-size:14px}
+.mopt button[aria-pressed="true"]{border-color:var(--acc);background:light-dark(#fff3e6,#3a2c1c);color:var(--ink)}
+.mopt button[aria-pressed="true"]::before{content:'✓ '}
+.mtitle{width:100%;box-sizing:border-box;min-height:42px;border-radius:12px;border:2px solid var(--line,#e2ddd4);padding:0 12px;font-size:15px;margin:0 0 10px;background:var(--card);color:var(--ink)}
+.mtitle[hidden]{display:none}
 #saving{position:fixed;inset:0;z-index:40;background:rgba(20,24,36,.35);display:flex;align-items:center;justify-content:center;touch-action:none}
 #saving[hidden]{display:none}
 #saving .box{background:#fff;border-radius:22px;padding:22px 30px 18px;text-align:center;position:relative;min-width:180px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
@@ -259,6 +265,8 @@ h2{font-size:19px;margin:26px 0 10px}
   <h3>어떻게 저장할까요?</h3>
   <div class="mpv"><img id="mPrev" alt="저장될 모습"><div class="mwait" id="mWait"><i></i>만드는 중</div></div>
   <div class="mrow" id="mRow"></div>
+  <div class="mopt" id="mOpt"><button data-o="title" aria-pressed="true">문구</button><button data-o="date" aria-pressed="true">날짜</button><button data-o="seal" aria-pressed="true">낙관</button></div>
+  <input id="mTitle" class="mtitle" maxlength="24" placeholder="그림 아래에 넣을 문구" aria-label="그림 아래에 넣을 문구">
   <div class="row"><button class="btn ghost" id="mClose">닫기</button><button class="btn" id="mGo">이 모습으로 저장</button></div>
 </div></div>
 <div class="sheet" id="saveSheet" hidden><div>
@@ -287,12 +295,12 @@ h2{font-size:19px;margin:26px 0 10px}
 </div></div>
 
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.8.1"></script>
-<script src="dojan.js?v=1.8.1"></script>
-<script src="engine.js?v=1.8.1"></script>
-<script src="photo.js?v=1.8.1"></script>
-<script src="app.js?v=1.8.1"></script>
-<script src="stamp.js?v=1.8.1"></script>
-<script src="save.js?v=1.8.1"></script>
+<script src="catalog.js?v=1.8.2"></script>
+<script src="dojan.js?v=1.8.2"></script>
+<script src="engine.js?v=1.8.2"></script>
+<script src="photo.js?v=1.8.2"></script>
+<script src="app.js?v=1.8.2"></script>
+<script src="stamp.js?v=1.8.2"></script>
+<script src="save.js?v=1.8.2"></script>
 </body>
 </html>
