@@ -2,7 +2,7 @@
 // 새 도안 추가: dojan/ 폴더에 SVG(600x800)를 넣고, 아래 해당 카테고리 items 에 { id, name, lv } 한 줄을 넣어요.
 // 새 카테고리 추가: 아래 목록에 { id, name, desc, items } 묶음을 하나 더 넣으면 첫 화면에 생겨요.
 'use strict';
-const DOJAN_VER = '1.8.8';
+const DOJAN_VER = '1.8.9';
 const CATALOG = [
   {
     id: 'winter', name: '겨울', desc: '눈사람, 눈싸움, 얼음 성, 새해 일출', cover: 'snowman', season: true,
