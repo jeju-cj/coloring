@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION = '1.2.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -147,7 +148,7 @@ async function openEditor(w) {
   draw([0, 0, W, H]); fit(); updUndo();
 }
 let paperPat = null;
-async function closeEditor() { await saveNow(); S = null; if (backTo === 'catView' && curCat) { show('catView'); requestAnimationFrame(() => { goSlide(carIdx, false); carFx(); }); } else if (backTo === 'worksView') openWorks(); else goHome(); }
+async function closeEditor() { await saveNow(); S = null; if (backTo === 'catView' && curCat) { show('catView'); requestAnimationFrame(() => { goSlide(carIdx, false); carFx(); }); } else if (backTo === 'worksView') openWorks(); else goHome(); if (pendingReload) location.reload(); }
 $('bBack').addEventListener('click', closeEditor);
 
 /* view transform */
@@ -329,12 +330,16 @@ $('pGo').addEventListener('click', async () => {
   openEditor({ kind: 'photo', name: `내 사진 도안 ${n}`, line });
 });
 
-/* 앱 설치/업데이트 */
+/* 앱 설치/업데이트: 새 버전이 오면 바로 적용 */
+$('ver').textContent = `버전 ${APP_VERSION} · 12월 19일`;
+let pendingReload = false;
 if ('serviceWorker' in navigator && !(window.claude)) {
-  const hadSW = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => { const nw = reg.installing; nw && nw.addEventListener('statechange', () => { if (nw.state === 'activated' && hadSW) toast('새 기능이 들어왔어요. 앱을 다시 열면 적용돼요', 4000); }); });
-  }).catch(() => {});
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || reloaded) return; reloaded = true;
+    if (S) { saveNow(); toast('새 버전이 왔어요. 처음 화면으로 돌아가면 적용돼요', 4000); pendingReload = true; } else location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => {}); setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000); }).catch(() => {});
 }
 
 show('home'); renderHome(); renderTools(); renderTin(); syncPanel();
