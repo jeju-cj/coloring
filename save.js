@@ -12,7 +12,7 @@ const SAVEFX = (() => {
     { id: 'card', name: '엽서' },
     { id: 'book', name: '스케치북' },
     { id: 'window', name: '제주 창가' },
-    { id: 'wtable', name: '솔방울 테이블', season: '겨울' },
+    { id: 'wtable', name: '겨울 테이블', season: '겨울' },
     { id: 'wwindow', name: '눈 오는 창가', season: '겨울' },
     { id: 'wknit', name: '니트 담요', season: '겨울' },
   ];
