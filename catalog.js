@@ -2,8 +2,21 @@
 // 새 도안 추가: dojan/ 폴더에 SVG(600x800)를 넣고, 아래 해당 카테고리 items 에 { id, name, lv } 한 줄을 넣어요.
 // 새 카테고리 추가: 아래 목록에 { id, name, desc, items } 묶음을 하나 더 넣으면 첫 화면에 생겨요.
 'use strict';
-const DOJAN_VER = '1.6.1';
+const DOJAN_VER = '1.8.0';
 const CATALOG = [
+  {
+    id: 'winter', name: '겨울', desc: '눈사람, 눈싸움, 얼음 성, 겨울 귤밭', cover: 'snowman', season: true,
+    items: [
+      { id: 'snowman', name: '눈사람', lv: 1 },
+      { id: 'snow_forest', name: '눈 오는 숲', lv: 1 },
+      { id: 'snowball', name: '눈싸움', lv: 2 },
+      { id: 'snow_mountain', name: '설산', lv: 2 },
+      { id: 'santa_sleigh', name: '산타와 순록', lv: 2 },
+      { id: 'winter_tangerine', name: '겨울 귤밭', lv: 2 },
+      { id: 'snowy_alley', name: '눈 내린 골목길', lv: 3 },
+      { id: 'ice_castle', name: '얼음 성', lv: 3 },
+    ],
+  },
   {
     id: 'jeju', name: '제주', desc: '돌하르방, 귤, 바다, 협재, 수국길', cover: 'hareubang',
     items: [

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.7.1'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.8.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -47,7 +47,7 @@ function show(v) { for (const id of ['home', 'catView', 'worksView', 'editor']) 
 async function renderHome() {
   let list = []; try { list = (await DB.all()) || []; } catch (e) {}
   list.sort((a, b) => b.updated - a.updated);
-  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.cover || c.items[0].id]}" alt="" loading="lazy"></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
+  $('menu').innerHTML = CATALOG.map(c => `<button class="mi${c.season ? ' season' : ''}" data-cat="${c.id}">${c.season ? '<i class="sbadge"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>시즌</i>' : ''}<span class="mp"><img src="${DOJAN_URL[c.cover || c.items[0].id]}" alt="" loading="lazy"></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
     `<button class="mi ph" id="tPhoto"><span class="mp">${camIcon}</span><span><b>내 사진으로 만들기</b><small>사진을 색칠 도안으로 바꿔요</small></span></button>` +
     `<button class="mi sk" id="tBlank"><span class="mp">${skIcon}</span><span><b>빈 스케치북</b><small>도안 없이 마음대로 그려요</small></span></button>` +
     `<button class="mi me" id="tMe"><span class="mp"><svg viewBox="0 0 48 48" width="40" height="40"><rect x="12" y="12" width="24" height="24" rx="3" fill="#fff" stroke="#c8312b" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="15" font-weight="900" fill="#c8312b">印</text></svg></span><span><b>내 설정</b><small>작가 이름과 낙관(도장·서명)</small></span></button>` +

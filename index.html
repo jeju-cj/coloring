@@ -104,6 +104,15 @@ h2{font-size:19px;margin:26px 0 10px}
 .note{font-size:12px;color:var(--sub);margin:6px 0 8px;line-height:1.5}.keyrow{display:flex;gap:8px;align-items:flex-end}.keyrow input{flex:1;font:inherit;font-size:15px;color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--line);padding:6px 2px;outline:none}.keyrow .btn{width:auto;margin:0}
 .btn.sm{min-height:40px;margin-top:8px;font-size:14px}
 .mi.me .mp{background:light-dark(#fff1e2,#2a2f38)}
+.mi.season{position:relative;overflow:hidden;background:linear-gradient(140deg,light-dark(#eaf5ff,#1d3247),light-dark(#c9e3fa,#244560) 62%,light-dark(#e3effb,#1b2c3f));border:2px solid light-dark(#b5d6f3,#3d6a92);box-shadow:0 4px 14px rgba(70,130,190,.22)}
+.mi.season::before{content:'';position:absolute;inset:-120px 0 0 0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='120' viewBox='0 0 140 120'><g fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' opacity='.9'><path d='M20 14v16M13 18l14 8M13 26l14-8'/><path d='M104 30v12M99 33l10 6M99 39l10-6'/><path d='M70 78v20M61 83l18 10M61 93l18-10'/></g><g fill='%23ffffff'><circle cx='50' cy='40' r='2.5'/><circle cx='122' cy='88' r='3'/><circle cx='30' cy='100' r='2'/><circle cx='88' cy='10' r='2'/></g></svg>");background-size:140px 120px;opacity:.85;pointer-events:none;animation:snowfall 14s linear infinite}
+@keyframes snowfall{to{transform:translateY(120px)}}
+@media (prefers-reduced-motion:reduce){.mi.season::before{animation:none}}
+.mi.season>*{position:relative}
+.mi.season b{color:light-dark(#1b4a78,#d6ebff)}
+.mi.season small{color:light-dark(#3f6d97,#a9c9e8)}
+.mi.season .mp{box-shadow:0 0 0 3px rgba(255,255,255,.85)}
+.mi.season .sbadge{position:absolute;top:10px;right:12px;display:flex;align-items:center;gap:4px;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:light-dark(#2f78c4,#4b8fd6);padding:4px 9px 4px 7px;border-radius:999px;z-index:1}
 #wrap{position:absolute;left:0;top:0;transform-origin:0 0}
 #view{display:block;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);border-radius:6px}
 .panel{background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 10px rgba(0,0,0,.08);padding:8px 0 max(8px,env(safe-area-inset-bottom))}
@@ -276,12 +285,12 @@ h2{font-size:19px;margin:26px 0 10px}
 </div></div>
 
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.7.1"></script>
-<script src="dojan.js?v=1.7.1"></script>
-<script src="engine.js?v=1.7.1"></script>
-<script src="photo.js?v=1.7.1"></script>
-<script src="app.js?v=1.7.1"></script>
-<script src="stamp.js?v=1.7.1"></script>
-<script src="save.js?v=1.7.1"></script>
+<script src="catalog.js?v=1.8.0"></script>
+<script src="dojan.js?v=1.8.0"></script>
+<script src="engine.js?v=1.8.0"></script>
+<script src="photo.js?v=1.8.0"></script>
+<script src="app.js?v=1.8.0"></script>
+<script src="stamp.js?v=1.8.0"></script>
+<script src="save.js?v=1.8.0"></script>
 </body>
 </html>
