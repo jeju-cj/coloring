@@ -1,7 +1,7 @@
 {
-  "name": "제주 컬러링",
-  "short_name": "제주컬러링",
-  "description": "제주 도안과 내 사진을 필기도구 질감과 소리로 색칠하는 컬러링 북",
+  "name": "컬러링",
+  "short_name": "컬러링",
+  "description": "도안과 내 사진을 필기도구 질감과 소리로 색칠하는 컬러링 북",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

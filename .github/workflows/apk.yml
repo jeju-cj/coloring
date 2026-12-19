@@ -24,11 +24,11 @@ jobs:
           KEY_ALIAS: '${{ secrets.KEY_ALIAS }}'
         run: gradle -p android assembleRelease --no-daemon
       - name: 이름 붙이기
-        run: cp android/app/build/outputs/apk/release/app-release.apk jeju-coloring.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk coloring.apk
       - uses: actions/upload-artifact@v4
-        with: { name: jeju-coloring-apk, path: jeju-coloring.apk }
+        with: { name: coloring.apk, path: coloring.apk }
       - name: 내려받기 페이지에 올리기
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest jeju-coloring.apk --title "제주 컬러링 APK" --notes "폰에서 jeju-coloring.apk 를 눌러 받아 설치하세요." --latest
+          gh release create apk-latest coloring.apk --title "컬러링 APK" --notes "폰에서 coloring.apk 를 눌러 받아 설치하세요." --latest

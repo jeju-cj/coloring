@@ -1,8 +1,6 @@
 'use strict';
 {
-const DOJAN = [
-  { id: 'hareubang', name: '돌하르방과 귤밭' }, { id: 'tangerine', name: '귤과 귤 단면' }, { id: 'seongsan', name: '성산일출봉과 유채꽃' },
-  { id: 'haenyeo', name: '해녀와 바다' }, { id: 'camellia', name: '동백꽃과 동박새' }, { id: 'dolphin', name: '돌고래와 등대' }];
+const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
   ['빨강','#e33b44'],['진빨강','#b1222e'],['자주','#7f2632'],['연분홍','#f7b9c3'],['분홍','#fe72a6'],['진분홍','#e84d88'],['코랄','#e3767c'],
   ['살색','#f1caa9'],['연갈색','#d4a58a'],['베이지','#dcae7a'],['황갈색','#b5650f'],['갈색','#8a4a2b'],['고동','#5a2e1b'],['적갈색','#70452f'],
@@ -40,24 +38,60 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onlo
 const blobOf = (c, type = 'image/png', q) => new Promise(r => c.toBlob(r, type, q));
 const fmtDate = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-/* ---------- 홈 ---------- */
+/* ---------- 화면: 처음 / 카테고리 / 이어하기 ---------- */
 const camIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>';
-function renderHome() {
-  $('dojanGrid').innerHTML = `<button class="tile photo" id="tPhoto"><div class="ph"><div>${camIcon}내 사진으로<br>도안 만들기</div></div><b>사진 도안</b></button>` +
-    DOJAN.map(d => `<button class="tile" data-d="${d.id}"><img src="${DOJAN_URL[d.id]}" alt=""><b>${d.name}</b></button>`).join('');
-  renderWorks();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let backTo = 'home', curCat = null, carIdx = 0;
+function show(v) { for (const id of ['home', 'catView', 'worksView', 'editor']) $(id).hidden = id !== v; }
+async function renderHome() {
+  let list = []; try { list = (await DB.all()) || []; } catch (e) {}
+  list.sort((a, b) => b.updated - a.updated);
+  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.items[0].id]}" alt=""></span><span><b>${esc(c.name)} 그리기</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
+    `<button class="mi ph" id="tPhoto"><span class="mp">${camIcon}</span><span><b>내 사진으로 만들기</b><small>사진을 색칠 도안으로 바꿔요</small></span></button>` +
+    `<button class="mi go" id="tWorks"><span class="mp">${list[0] && list[0].thumb ? `<img src="${list[0].thumb}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'}</span><span><b>이어하기</b><small>${list.length ? `그리다 만 그림 ${list.length}장` : '아직 그리다 만 그림이 없어요'}</small></span></button>`;
 }
+$('home').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'tPhoto') return openPhoto();
+  if (t.id === 'tWorks') return openWorks();
+  if (t.dataset.cat) return openCat(t.dataset.cat);
+});
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', goHome));
+function goHome() { show('home'); backTo = 'home'; renderHome(); }
+/* 카테고리: 옆으로 넘기기 (가운데 크게, 양옆 흐리게) */
+function openCat(id, idx = 0) {
+  curCat = CATALOG.find(c => c.id === id); if (!curCat) return;
+  $('catTtl').textContent = curCat.name; show('catView'); backTo = 'catView';
+  $('car').innerHTML = curCat.items.map((it, i) => `<button class="slide" data-i="${i}" aria-label="${esc(it.name)}"><img src="${DOJAN_URL[it.id]}" alt=""></button>`).join('');
+  requestAnimationFrame(() => { goSlide(idx, false); carFx(); });
+}
+function goSlide(i, smooth = true) { const sl = $('car').children[Math.max(0, Math.min(curCat.items.length - 1, i))]; if (sl) sl.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', inline: 'center', block: 'nearest' }); }
+let carRaf = 0;
+function carFx() {
+  carRaf = 0; const car = $('car'); if (!curCat || car.offsetParent === null && $('catView').hidden) return;
+  const r = car.getBoundingClientRect(), mid = r.left + r.width / 2; let best = 0, bd = 1e9;
+  [...car.children].forEach((sl, i) => { const b = sl.getBoundingClientRect(), d = (b.left + b.width / 2 - mid) / b.width, a = Math.min(1, Math.abs(d));
+    sl.style.transform = `scale(${1 - a * 0.2})`; sl.style.filter = a > 0.02 ? `blur(${(a * 3.5).toFixed(1)}px)` : 'none'; sl.style.opacity = 1 - a * 0.45; if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; } });
+  carIdx = best; $('carName').textContent = curCat.items[best].name; $('carNo').textContent = `${best + 1} / ${curCat.items.length}`;
+}
+$('car').addEventListener('scroll', () => { if (!carRaf) carRaf = requestAnimationFrame(carFx); }, { passive: true });
+$('car').addEventListener('click', e => { const s = e.target.closest('.slide'); if (!s) return; const i = +s.dataset.i; if (i === carIdx) openItem(curCat.items[i]); else goSlide(i); });
+$('car').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); goSlide(carIdx - 1); } if (e.key === 'ArrowRight') { e.preventDefault(); goSlide(carIdx + 1); } if (e.key === 'Enter') openItem(curCat.items[carIdx]); });
+$('carPrev').addEventListener('click', () => goSlide(carIdx - 1));
+$('carNext').addEventListener('click', () => goSlide(carIdx + 1));
+$('carGo').addEventListener('click', () => openItem(curCat.items[carIdx]));
+addEventListener('resize', () => { if (!$('catView').hidden) carFx(); });
+function openItem(it) { openEditor({ kind: 'dojan', dojan: it.id, name: it.name }); }
+/* 이어하기 */
+async function openWorks() { show('worksView'); backTo = 'worksView'; renderWorks(); }
 async function renderWorks() {
   let list = []; try { list = (await DB.all()) || []; } catch (e) {}
   list.sort((a, b) => b.updated - a.updated);
   $('noWork').hidden = list.length > 0;
   $('workGrid').innerHTML = list.map(w => `<div class="tile work"><button data-w="${w.id}" style="text-align:left;padding:0"><img src="${w.thumb || ''}" alt=""></button><b>${esc(w.name)}</b><small>${fmtDate(w.updated)}</small><button data-del="${w.id}" style="font-size:13px;color:var(--sub);text-align:left;padding:6px 4px;min-height:36px">삭제</button></div>`).join('');
 }
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-$('home').addEventListener('click', async e => {
+$('worksView').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.id === 'tPhoto') return openPhoto();
-  if (t.dataset.d) { const d = DOJAN.find(x => x.id === t.dataset.d); return openEditor({ kind: 'dojan', dojan: d.id, name: d.name }); }
   if (t.dataset.w) { const w = await DB.get(t.dataset.w); if (w) openEditor(w); return; }
   if (t.dataset.del) { if (delArm === t.dataset.del) { await DB.del(t.dataset.del); delArm = null; toast('지웠어요'); renderWorks(); } else { delArm = t.dataset.del; toast('한 번 더 누르면 지워져요'); setTimeout(() => { delArm = null; }, 3000); } }
 });
@@ -89,15 +123,19 @@ function renderTin() {
   $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
   $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); });
-$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); SND.preload(); });
+$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); });
 $('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref(); });
 $('bClip').addEventListener('click', () => { clip = !clip; $('bClip').setAttribute('aria-pressed', clip); savePref(); toast(clip ? '선 밖으로 안 나가게 칠해요' : '자유롭게 칠해요'); });
+let panelMin = false; try { panelMin = localStorage.getItem('jc-panel') === 'min'; } catch (e) {}
+function syncPanel() { $('panel').classList.toggle('min', panelMin); $('bHide').setAttribute('aria-expanded', !panelMin); $('hideTxt').textContent = panelMin ? `도구 펼치기 · ${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}` : '도구 숨기기'; }
+$('bHide').addEventListener('click', () => { panelMin = !panelMin; try { localStorage.setItem('jc-panel', panelMin ? 'min' : 'open'); } catch (e) {} syncPanel(); });
+new ResizeObserver(() => { if (S) fit(); }).observe(stage);
 function syncSound() { $('bSound').classList.toggle('on', SND.on); $('sWave').style.opacity = SND.on ? 1 : 0.15; $('bSound').setAttribute('aria-pressed', SND.on); }
-$('bSound').addEventListener('click', () => { SND.setOn(!SND.on); syncSound(); toast(SND.on ? '소리 켬' : '소리 끔'); });
+$('bSound').addEventListener('click', () => { SND.setOn(!SND.on); syncSound(); SND.preload(); toast(SND.on ? (SND.has(tool) ? '소리 켬' : '소리 켬 · 이 도구는 아직 녹음 소리가 없어요') : '소리 끔'); });
 
 async function openEditor(w) {
-  $('home').hidden = true; $('editor').hidden = false; $('ttl').textContent = w.name; toast('도안 준비 중…', 1200);
+  show('editor'); $('ttl').textContent = w.name; SND.preload(); toast('도안 준비 중…', 1200);
   await new Promise(r => setTimeout(r, 30));
   let line;
   if (w.kind === 'photo') { const img = await loadImg(URL.createObjectURL(w.line)); line = E.mk(img.width, img.height); line.getContext('2d').drawImage(img, 0, 0); }
@@ -111,7 +149,7 @@ async function openEditor(w) {
   draw([0, 0, W, H]); fit(); updUndo();
 }
 let paperPat = null;
-async function closeEditor() { await saveNow(); S = null; $('editor').hidden = true; $('home').hidden = false; renderWorks(); }
+async function closeEditor() { await saveNow(); S = null; if (backTo === 'catView' && curCat) { show('catView'); requestAnimationFrame(() => { goSlide(carIdx, false); carFx(); }); } else if (backTo === 'worksView') openWorks(); else goHome(); }
 $('bBack').addEventListener('click', closeEditor);
 
 /* view transform */
@@ -258,7 +296,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 
 /* 이미지로 저장 */
 $('bSave').addEventListener('click', async () => {
-  if (!S) return; const c = await composite(), blob = await blobOf(c), name = `제주컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
+  if (!S) return; const c = await composite(), blob = await blobOf(c), name = `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
   saveNow();
   if (window.JejuApp && window.JejuApp.saveImage) { try { window.JejuApp.saveImage(c.toDataURL('image/png'), name); return; } catch (e) {} }
   if (window.claude && window.claude.use) {
@@ -304,10 +342,10 @@ if ('serviceWorker' in navigator && !(window.claude)) {
   }).catch(() => {});
 }
 
-renderHome(); renderTools(); renderTin(); syncSound();
+show('home'); renderHome(); renderTools(); renderTin(); syncSound(); syncPanel();
 $('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
 // 안드로이드 앱(APK)에서 뒤로 가기·저장
-window.__appBack = () => { if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } return false; };
+window.__appBack = () => { if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
 }
