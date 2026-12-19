@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.9.2'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.9.3'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -500,7 +500,49 @@ $('pGo').addEventListener('click', async () => {
 });
 
 /* 앱 설치/업데이트: 새 버전이 오면 바로 적용 */
-$('ver').textContent = `버전 ${APP_VERSION} · 12월 19일`;
+// 릴리스노트: 새 버전을 올릴 때 맨 위에 한 줄 추가해요 (최신이 맨 위, x.y.0 은 굵게)
+const RELEASES = [
+  ["1.9.3", "12월 20일", "첫 화면 맨 아래에 릴리스노트 추가"],
+  ["1.9.2", "12월 20일", "새해 일출 도안: 막대를 '복' 글자에 다시 잇고, 글자와 막대는 따로 칠하게"],
+  ["1.9.1", "12월 20일", "새해 일출 도안: '복' 글자와 막대 칸 나누기"],
+  ["1.9.0", "12월 20일", "새해 일출 도안: 막대를 손가락으로 쥔 모양으로, 소매 시보리 다시 그림"],
+  ["1.8.9", "12월 20일", "새해 일출 도안: 검지 선 정리"],
+  ["1.8.8", "12월 20일", "새해 일출 도안: 손가락 끝 선 정리 (손톱은 엄지만)"],
+  ["1.8.7", "12월 20일", "겨울 시즌에 새해 일출 도안 추가"],
+  ["1.8.6", "12월 20일", "겨울 저장 모드 6가지 (촛불 테이블·창가 캔버스·커피와 니트 추가)"],
+  ["1.8.5", "12월 19일", "겨울 저장 모드 사진 교체 (눈 오는 창가·니트 담요·겨울 테이블)"],
+  ["1.8.4", "12월 19일", "겨울 저장 모드 사진 교체"],
+  ["1.8.3", "12월 19일", "겨울 시즌 저장 모드 3가지 추가"],
+  ["1.8.2", "12월 19일", "저장 모드에서 문구·날짜·낙관 켜고 끄기, 문구 직접 쓰기"],
+  ["1.8.1", "12월 19일", "찍은 스탬프를 다시 눌러 옮기기·크기·회전·지우기, 스포이드로 색 고르기"],
+  ["1.8.0", "12월 19일", "겨울 시즌 카테고리 (도안 8장)"],
+  ["1.7.1", "12월 19일", "저장 모드 배경을 템플릿 사진으로 교체, 제주 창가 추가"],
+  ["1.7.0", "12월 19일", "완성본 저장 모드 (그대로·이젤·테이블·액자·엽서·스케치북)"],
+  ["1.6.3", "12월 19일", "스탬프 회전"],
+  ["1.6.2", "12월 19일", "저장할 때 % 게이지, 여러 번 눌러도 한 장만 저장"],
+  ["1.6.1", "12월 19일", "제주에 목장 산책, 비양도 노을 도안 추가"],
+  ["1.6.0", "12월 19일", "내 사진을 일러스트 도안으로 바꾸기 (Gemini, 키는 내 설정에)"],
+  ["1.5.2", "12월 19일", "제주에 한라산이 보이는 집 도안 추가"],
+  ["1.5.1", "12월 19일", "사진 도안 선 따기 개선"],
+  ["1.5.0", "12월 19일", "낙관·날짜·이모티콘 스탬프, 내 설정 (작가 이름, 도장, 손글씨 서명)"],
+  ["1.4.0", "12월 19일", "동물·풍경·아트·명화 카테고리와 도안 48장, 빈 스케치북, 사진 도안 자세함 조절"],
+  ["1.3.0", "12월 19일", "사진 도안 선 따기 개선, 필기도구 굵기 미리보기"],
+  ["1.2.0", "12월 19일", "새 버전이 바로 적용되게, 사진 도안 새 방식, 덧칠로 칠하기"],
+  ["1.1.0", "12월 19일", "앱 이름 컬러링, 첫 화면 메뉴·카테고리 넘기기·이어하기, 필기도구 숨기기"],
+  ["1.0.0", "12월 19일", "첫 버전: 제주 도안, 필기도구 7가지, 48색, 내 사진으로 도안 만들기"],
+];
+$('ver').textContent = `버전 ${APP_VERSION} · ${RELEASES[0][1]}`;
+$('rnLink').addEventListener('click', e => {
+  e.preventDefault(); const ul = $('rnList');
+  if (!ul.children.length) for (const [v, d, t] of RELEASES) {
+    const li = document.createElement('li'); if (/\.0$/.test(v)) li.className = 'major';
+    const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = d;
+    const p = document.createElement('p'); p.textContent = t; li.append(b, sp, p); ul.append(li);
+  }
+  $('rnSheet').hidden = false;
+});
+$('rnClose').addEventListener('click', () => { $('rnSheet').hidden = true; });
+$('rnSheet').addEventListener('click', e => { if (e.target.id === 'rnSheet') $('rnSheet').hidden = true; });
 let pendingReload = false;
 if ('serviceWorker' in navigator && !(window.claude)) {
   const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
@@ -514,7 +556,7 @@ if ('serviceWorker' in navigator && !(window.claude)) {
 show('home'); renderHome(); renderTools(); renderTin(); syncPanel();
 $('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
 // 안드로이드 앱(APK)에서 뒤로 가기·저장
-window.__appBack = () => { if (!$('meSheet').hidden) { $('meSheet').hidden = true; return true; } if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('modeSheet').hidden) { $('modeSheet').hidden = true; MODE.job++; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
+window.__appBack = () => { if (!$('rnSheet').hidden) { $('rnSheet').hidden = true; return true; } if (!$('meSheet').hidden) { $('meSheet').hidden = true; return true; } if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('modeSheet').hidden) { $('modeSheet').hidden = true; MODE.job++; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
 // 스탬프(stamp.js)에서 쓰는 것들
