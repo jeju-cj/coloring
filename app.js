@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.6.3'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.7.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -361,13 +361,43 @@ async function saveImage(c, name) { // c: 저장할 캔버스. 진행 게이지�
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); await SAVING.done('다운로드 폴더에 저장됐어요'); }
   catch (e) { SAVING.fail(''); showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); }
 }
+/* 저장 모드 고르기: 그대로 / 이젤 / 테이블 / 액자 / 엽서 / 스케치북 */
+const MODE = { art: null, cache: {}, cur: 'shot', job: 0, opts: null };
+try { MODE.cur = localStorage.getItem('jc-savemode') || 'shot'; } catch (e) {}
+async function sealImg() {
+  if (typeof STAMP === 'undefined') return null; const me = STAMP.me(); if (!me) return null;
+  if (me.kind === 'sign' && me.sign) { try { const i = new Image(); i.src = me.sign; await i.decode(); return i; } catch (e) { return null; } }
+  if (!(me.name || '').trim() && !(me.hanja || '').trim()) return null;
+  try { return STAMP.seal(me, 300); } catch (e) { return null; }
+}
+async function modeCanvas(id) { if (!MODE.cache[id]) MODE.cache[id] = SAVEFX.render(id, MODE.art, MODE.opts); return MODE.cache[id]; }
+async function showMode(id) {
+  MODE.cur = id; try { localStorage.setItem('jc-savemode', id); } catch (e) {}
+  $('mRow').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === id));
+  const job = ++MODE.job; $('mWait').classList.add('on');
+  try { const c = await modeCanvas(id); if (job !== MODE.job) return; const sc = Math.min(1, 900 / Math.max(c.width, c.height)), t = E.mk(Math.round(c.width * sc), Math.round(c.height * sc)); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); $('mPrev').src = t.toDataURL('image/jpeg', .85); }
+  catch (e) { delete MODE.cache[id]; if (job === MODE.job) toast('이 모습은 지금 만들 수 없어요. 인터넷 연결을 확인해 주세요'); }
+  if (job === MODE.job) $('mWait').classList.remove('on');
+}
 $('bSave').addEventListener('click', async () => {
-  if (!S || SAVING.busy) return; SAVING.start(); SAVING.set(15); await SAVING.frame();
-  try {
-    if ((typeof STAMP !== 'undefined')) STAMP.commit(); saveNow();
-    const c = await composite(); SAVING.set(40);
-    await saveImage(c, `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`);
-  } catch (e) { SAVING.fail(); }
+  if (!S || SAVING.busy || !$('modeSheet').hidden) return;
+  if ((typeof STAMP !== 'undefined')) STAMP.commit(); saveNow();
+  MODE.art = await composite(); MODE.cache = {};
+  const d = new Date(), me = (typeof STAMP !== 'undefined') ? STAMP.me() : null;
+  MODE.opts = { title: S.rec.name || '', date: `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`, author: me && me.name ? me.name : '', seal: await sealImg() };
+  const th = MODE.art, tc = E.mk(124, Math.round(124 * th.height / th.width)); tc.getContext('2d').drawImage(th, 0, 0, tc.width, tc.height); const artThumb = tc.toDataURL('image/jpeg', .8);
+  $('mRow').innerHTML = SAVEFX.MODES.map(m => `<button data-m="${m.id}" aria-pressed="false"><img src="${m.id === 'shot' ? artThumb : SAVEFX.thumb(m.id)}" alt="">${m.name}</button>`).join('');
+  if (!SAVEFX.MODES.some(m => m.id === MODE.cur)) MODE.cur = 'shot';
+  $('mPrev').removeAttribute('src'); $('modeSheet').hidden = false; showMode(MODE.cur);
+});
+$('mRow').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) showMode(b.dataset.m); });
+$('mClose').addEventListener('click', () => { $('modeSheet').hidden = true; MODE.job++; });
+$('mGo').addEventListener('click', async () => {
+  if (!S || SAVING.busy) return; const id = MODE.cur, nm = (SAVEFX.MODES.find(m => m.id === id) || {}).name || '';
+  $('modeSheet').hidden = true; SAVING.start(); SAVING.set(15); await SAVING.frame();
+  try { const c = await modeCanvas(id); SAVING.set(40);
+    await saveImage(c, `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}${id === 'shot' ? '' : '_' + nm}.png`); }
+  catch (e) { SAVING.fail(); }
 });
 function showSave(c, msg) { $('saveMsg').textContent = msg; $('saveImg').src = c.toDataURL('image/png'); $('saveSheet').hidden = false; }
 $('saveClose').addEventListener('click', () => { $('saveSheet').hidden = true; });
@@ -443,7 +473,7 @@ if ('serviceWorker' in navigator && !(window.claude)) {
 show('home'); renderHome(); renderTools(); renderTin(); syncPanel();
 $('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
 // 안드로이드 앱(APK)에서 뒤로 가기·저장
-window.__appBack = () => { if (!$('meSheet').hidden) { $('meSheet').hidden = true; return true; } if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
+window.__appBack = () => { if (!$('meSheet').hidden) { $('meSheet').hidden = true; return true; } if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('modeSheet').hidden) { $('modeSheet').hidden = true; MODE.job++; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
 // 스탬프(stamp.js)에서 쓰는 것들

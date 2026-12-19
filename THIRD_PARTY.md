@@ -31,3 +31,6 @@ SOFTWARE.
 - fonts/seal: Noto Serif KR (Black) — Copyright 2017 Adobe (http://www.adobe.com/), SIL Open Font License 1.1, @fontsource/noto-serif-kr 에서 가져옴
 - fonts/brush: Nanum Brush Script — Copyright (c) 2010 NAVER Corporation, SIL Open Font License 1.1, @fontsource/nanum-brush-script 에서 가져옴
 - 라이선스 전문: https://openfontlicense.org
+
+## 저장 모드 배경 사진 (scenes/)
+이젤·테이블·액자·엽서·스케치북 배경 사진은 앱 주인이 Canva의 AI 이미지 생성으로 만든 이미지예요. 종이 자리 표시(_m.png)는 그 사진에서 만든 거예요.
