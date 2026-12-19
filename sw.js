@@ -1,5 +1,5 @@
 // 앱 파일을 폰에 담아 두고(오프라인용), 인터넷이 되면 항상 서버에서 새 파일을 먼저 받아요.
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const CACHE = 'coloring-' + VERSION;
 const CORE = ['./', 'index.html', 'app.js', 'stamp.js', 'save.js', 'fonts/seal.css', 'fonts/brush.css', 'engine.js', 'photo.js', 'lineart.js', 'teed.bin', 'dojan.js', 'catalog.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))
@@ -7,7 +7,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c =>
     return fetch('catalog.js?v=' + VERSION, { cache: 'reload' }).then(r => r.text()).then(t => { const dv = (t.match(/DOJAN_VER = '([^']+)'/) || [])[1] || '1';
       const ids = [...t.matchAll(/\{ id: '([^']+)', name: '[^']*', lv:/g)].map(m => m[1]);
       return Promise.all(ids.map(id => c.add(new Request(`dojan/${id}.svg?v=${dv}`, { cache: 'reload' })).catch(() => {}))); }).catch(() => {});
-  }).then(() => Promise.all(['easel', 'table', 'frame', 'card', 'book', 'window', 'wtable', 'wwindow', 'wknit'].flatMap(k => [`scenes/${k}.jpg?v=5`, `scenes/${k}_m.png?v=5`]).map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))).then(() => self.skipWaiting())); });
+  }).then(() => Promise.all(['easel', 'table', 'frame', 'card', 'book', 'window', 'wtable', 'wwindow', 'wknit', 'wtable2', 'wwindow2', 'wknit2'].flatMap(k => [`scenes/${k}.jpg?v=5`, `scenes/${k}_m.png?v=5`]).map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
