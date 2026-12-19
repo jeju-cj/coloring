@@ -1,5 +1,5 @@
 // 앱 파일을 폰에 담아 두고(오프라인용), 인터넷이 되면 항상 서버에서 새 파일을 먼저 받아요.
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const CACHE = 'coloring-' + VERSION;
 const CORE = ['./', 'index.html', 'app.js', 'stamp.js', 'fonts/seal.css', 'fonts/brush.css', 'engine.js', 'photo.js', 'lineart.js', 'teed.bin', 'dojan.js', 'catalog.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))

@@ -53,7 +53,7 @@ const PHOTO = (() => {
     o.beginPath();
     for (const ch of r.lines) {
       const closed = ch.length > 4 && Math.hypot(ch[0][0] - ch[ch.length - 1][0], ch[0][1] - ch[ch.length - 1][1]) < 1.5;
-      let p = simplify(ch, 1.3); if (closed && p.length > 3) p = p.slice(0, -1);
+      let p = simplify(ch, 1.9); if (closed && p.length > 3) p = p.slice(0, -1);
       p = chaikin(p, 2, closed);
       o.moveTo(p[0][0] * os, p[0][1] * os); for (let i = 1; i < p.length; i++) o.lineTo(p[i][0] * os, p[i][1] * os); if (closed) o.closePath();
     }

@@ -241,8 +241,29 @@ function chamfer(B, w, h) { // 선(B=1)까지 거리
     if (x < w - 1) d = Math.min(d, D[i + 1] + 1); if (y < h - 1) { d = Math.min(d, D[i + w] + 1); if (x < w - 1) d = Math.min(d, D[i + w + 1] + r2); if (x > 0) d = Math.min(d, D[i + w - 1] + r2); } D[i] = d; }
   return D;
 }
-function watershed(e0, w, h) {
-  const N = w * h, e = blur1(e0, w, h), lab = new Int32Array(N), q = new Uint8Array(N);
+function toLab(R, G, B, N) {
+  const L = new Float32Array(N), A = new Float32Array(N), Bb = new Float32Array(N), f = c => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; }, g = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let i = 0; i < N; i++) { const r = f(R[i]), gg = f(G[i]), b = f(B[i]); const X = g((r * .4124 + gg * .3576 + b * .1805) / .95047), Y = g(r * .2126 + gg * .7152 + b * .0722), Z = g((r * .0193 + gg * .1192 + b * .9505) / 1.08883);
+    L[i] = 116 * Y - 16; A[i] = 500 * (X - Y); Bb[i] = 200 * (Y - Z); }
+  return [L, A, Bb];
+}
+function boxMean(a, w, h, r) { const I = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += a[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+  const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    o[y * w + x] = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); }
+  return o; }
+function watershed(e0, w, h, rgb) {
+  const N = w * h, eb = blur1(e0, w, h), lab = new Int32Array(N), q = new Uint8Array(N);
+  // 색 차이(하늘과 구름, 산과 하늘처럼 선이 흐린 경계)도 경계로 봐요
+  const [L, A, Bb] = rgb ? toLab(rgb.R, rgb.G, rgb.B, N) : [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+  const gr = new Float32Array(N);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; let s = 0;
+    for (const C of [L, A, Bb]) { const gx = (C[i - w + 1] + 2 * C[i + 1] + C[i + w + 1]) - (C[i - w - 1] + 2 * C[i - 1] + C[i + w - 1]), gy = (C[i + w - 1] + 2 * C[i + w] + C[i + w + 1]) - (C[i - w - 1] + 2 * C[i - w] + C[i - w + 1]); s += gx * gx + gy * gy; }
+    gr[i] = Math.min(1, Math.sqrt(s) / 70); }
+  // 결이 많은 곳(덤불, 풀, 자갈)은 안쪽 선을 약하게
+  const raw = new Float32Array(N); for (let i = 0; i < N; i++) raw[i] = Math.max(eb[i], gr[i]);
+  const tex = boxMean(raw, w, h, Math.round(Math.max(w, h) / 36));
+  const e = new Float32Array(N); for (let i = 0; i < N; i++) { const tn = Math.min(1, Math.max(0, (tex[i] - .12) / .16)); e[i] = raw[i] * (1 - .6 * tn); }
   const Bm = new Uint8Array(N); for (let i = 0; i < N; i++) Bm[i] = e[i] > .2 ? 1 : 0;
   // 테두리도 선으로 봐요
   const D = chamfer(Bm, w, h);
@@ -256,7 +277,7 @@ function watershed(e0, w, h) {
   for (let i = 0; i < N; i++) { if (!mk[i] || lab[i]) continue; n++; lab[i] = n; st.push(i);
     while (st.length) { const j = st.pop(), x = j % w, y = (j / w) | 0;
       for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const k = yy * w + xx; if (mk[k] && !lab[k]) { lab[k] = n; st.push(k); } } } }
-  if (!n) { lab.fill(1); return { lab, n: 1, e }; }
+  if (!n) { lab.fill(1); return { lab, n: 1, e, L, A, Bb }; }
   const pr = new Float32Array(N); for (let i = 0; i < N; i++) pr[i] = Math.min(1, e[i] * .8 + .2 * (1 - Math.min(D[i], 24) / 24));
   const B = 512, bk = Array.from({ length: B }, () => []), lv = v => Math.min(B - 1, (v * (B - 1)) | 0);
   const nbs = j => { const x = j % w, y = (j / w) | 0; return [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1]; };
@@ -264,34 +285,32 @@ function watershed(e0, w, h) {
   for (let b = 0; b < B; b++) { const L = bk[b];
     for (let ix = 0; ix < L.length; ix++) { const j = L[ix]; let l = 0; for (const k of nbs(j)) if (k >= 0 && lab[k] > 0) { l = lab[k]; break; }
       lab[j] = l; for (const k of nbs(j)) if (k >= 0 && !lab[k] && !q[k]) { q[k] = 1; bk[Math.max(b, lv(pr[k]))].push(k); } } }
-  return { lab, n, e };
+  return { lab, n, e, L, A, Bb };
 }
 function regionsAt(W, w, h, t) {
-  const { lab, n, e } = W, N = w * h, area = new Float64Array(n + 1), par = new Int32Array(n + 1);
-  for (let i = 0; i < N; i++) area[lab[i]]++; for (let i = 0; i <= n; i++) par[i] = i;
+  const { lab, n, e, L, A, Bb } = W, N = w * h, area = new Float64Array(n + 1), par = new Int32Array(n + 1), sL = new Float64Array(n + 1), sA = new Float64Array(n + 1), sB = new Float64Array(n + 1);
+  for (let i = 0; i < N; i++) { const l = lab[i]; area[l]++; sL[l] += L[i]; sA[l] += A[i]; sB[l] += Bb[i]; } for (let i = 0; i <= n; i++) par[i] = i;
   const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
   const adj = Array.from({ length: n + 1 }, () => new Map());
   const addE = (a, b, v) => { if (a === b) return; let r = adj[a].get(b); if (!r) { r = [0, 0]; adj[a].set(b, r); adj[b].set(a, r); } r[0] += v; r[1]++; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, a = lab[i];
     if (x < w - 1 && lab[i + 1] !== a) addE(a, lab[i + 1], Math.max(e[i], e[i + 1]));
     if (y < h - 1 && lab[i + w] !== a) addE(a, lab[i + w], Math.max(e[i], e[i + w])); }
-  const merge = (a, b) => { // b → a
-    if (adj[a].size < adj[b].size) [a, b] = [b, a];
-    par[b] = a; area[a] += area[b]; adj[a].delete(b);
+  const merge = (a, b) => { if (adj[a].size < adj[b].size) [a, b] = [b, a];
+    par[b] = a; area[a] += area[b]; sL[a] += sL[b]; sA[a] += sA[b]; sB[a] += sB[b]; adj[a].delete(b);
     for (const [c, r] of adj[b]) { if (c === a) continue; adj[c].delete(b); const ex = adj[a].get(c); if (ex) { ex[0] += r[0]; ex[1] += r[1]; } else { adj[a].set(c, r); adj[c].set(a, r); } }
     adj[b] = new Map(); return a; };
-  const tau = .5 - .28 * t, minA = N * (.012 * Math.pow(1 - t, 2) + .00025), minLen = 6 + 30 * (1 - t);
-  // 1) 약한 경계부터 합치기
+  const tau = .5 - .2 * t, minA = N * (.014 * Math.pow(1 - t, 2) + .0004), minLen = 8 + 34 * (1 - t);
+  const dE = (a, b) => { const dl = sL[a] / area[a] - sL[b] / area[b], da = sA[a] / area[a] - sA[b] / area[b], db = sB[a] / area[a] - sB[b] / area[b]; return Math.sqrt(dl * dl + da * da + db * db); };
+  const str = (a, b) => { const r = adj[a].get(b); if (!r) return 9; return .5 * (r[0] / r[1]) + .5 * Math.min(1, dE(a, b) / 28) - (r[1] < minLen ? .15 * (1 - r[1] / minLen) : 0); };
   let heap = []; const push = (s, a, b) => { heap.push([s, a, b]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-  const str = r => r[0] / r[1] - (r[1] < minLen ? .15 * (1 - r[1] / minLen) : 0);
-  for (let a = 1; a <= n; a++) for (const [b, r] of adj[a]) if (a < b) push(str(r), a, b);
-  while (heap.length) { const [s, a, b] = pop(); if (s >= tau) break; if (find(a) !== a || find(b) !== b) continue; const r = adj[a].get(b); if (!r || Math.abs(str(r) - s) > 1e-9) continue;
-    const c = merge(a, b); for (const [d, rr] of adj[c]) push(str(rr), Math.min(c, d), Math.max(c, d)); }
-  // 2) 너무 작은 칸은 경계가 가장 약한 이웃과 합치기
+  for (let a = 1; a <= n; a++) for (const [b] of adj[a]) if (a < b) push(str(a, b), a, b);
+  while (heap.length) { const [s, a, b] = pop(); if (s >= tau) break; if (find(a) !== a || find(b) !== b || !adj[a].has(b)) continue; const s2 = str(a, b); if (Math.abs(s2 - s) > 1e-6) { push(s2, a, b); continue; }
+    const c = merge(a, b); for (const [d] of adj[c]) push(str(c, d), Math.min(c, d), Math.max(c, d)); }
   for (let it = 0; it < 8; it++) { let ch = false; const roots = []; for (let a = 1; a <= n; a++) if (find(a) === a && area[a] < minA) roots.push(a);
     roots.sort((a, b) => area[a] - area[b]);
-    for (const a0 of roots) { const a = find(a0); if (a !== a0 || area[a] >= minA) continue; let best = -1, bs = 1e9; for (const [b, r] of adj[a]) { const s = str(r); if (s < bs) { bs = s; best = b; } } if (best > 0) { merge(best, a); ch = true; } }
+    for (const a0 of roots) { const a = find(a0); if (a !== a0 || area[a] >= minA) continue; let best = -1, bs = 1e9; for (const [b] of adj[a]) { const s = str(a, b); if (s < bs) { bs = s; best = b; } } if (best > 0) { merge(best, a); ch = true; } }
     if (!ch) break; }
   const fl = new Int32Array(N); for (let i = 0; i < N; i++) fl[i] = find(lab[i]);
   return fl;
@@ -313,7 +332,7 @@ function edgeMap(rgba, w, h, prog) {
   for (let i = 0; i < N; i++) { R[i] = rgba[i * 4]; G[i] = rgba[i * 4 + 1]; B[i] = rgba[i * 4 + 2]; }
   [R, G, B] = bilateral(R, G, B, w, h, 4, 3, 30); [R, G, B] = bilateral(R, G, B, w, h, 4, 3, 30); prog(.1);
   const x = new Float32Array(3 * N); for (let i = 0; i < N; i++) { x[i] = B[i] - 103.939; x[N + i] = G[i] - 116.779; x[2 * N + i] = R[i] - 123.68; }
-  return teed(x, h, w, p => prog(.1 + p * .85));
+  const e = teed(x, h, w, p => prog(.1 + p * .85)); return { e, R, G, B };
 }
 self.LINEART.edgeMap = edgeMap; self.LINEART.linesAt = linesAt; self.LINEART.watershed = watershed;
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
@@ -322,7 +341,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     try {
       if (d.cmd === 'model') {
         if (!ready) ready = fetch(d.weights).then(r => { if (!r.ok) throw new Error('weights'); return r.arrayBuffer(); }).then(b => self.LINEART.setWeights(b));
-        await ready; { const e = edgeMap(new Uint8ClampedArray(d.rgba), d.w, d.h, p => self.postMessage({ type: 'prog', p })); E0 = { W: watershed(e, d.w, d.h), w: d.w, h: d.h }; }
+        await ready; { const m = edgeMap(new Uint8ClampedArray(d.rgba), d.w, d.h, p => self.postMessage({ type: 'prog', p })); E0 = { W: watershed(m.e, d.w, d.h, m), w: d.w, h: d.h }; }
         self.postMessage({ type: 'model' });
       } else if (d.cmd === 'lines') { self.postMessage({ type: 'lines', id: d.id, r: linesAt(E0.W, E0.w, E0.h, d.t) }); }
     } catch (err) { ready = null; self.postMessage({ type: 'err', msg: String(err && err.message || err) }); } };
