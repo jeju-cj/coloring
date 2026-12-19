@@ -266,7 +266,7 @@ function up(e) {
   if (ptrs.size === 0) lock = false;
   if (!gest) return; const g = gest; gest = null;
   if (e.type === 'pointercancel') { endStroke(false); return; }
-  if (g.started) endStroke(true); else if (performance.now() - g.t0 < 450) tapFill(g.pts[0]);
+  if (g.started) endStroke(true); else { startStroke(g.pts.slice(0, 1)); endStroke(true); } // 탭은 작은 점 하나
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 stage.addEventListener('wheel', e => { if (!S) return; e.preventDefault(); const r = stage.getBoundingClientRect(), s = Math.min(T.fit * 8, Math.max(T.fit * 0.7, T.s * Math.exp(-e.deltaY / 400))), k = s / T.s; T.x = (e.clientX - r.left) - (e.clientX - r.left - T.x) * k; T.y = (e.clientY - r.top) - (e.clientY - r.top - T.y) * k; T.s = s; applyT(); }, { passive: false });
@@ -312,7 +312,7 @@ function closePhoto() { $('photoSheet').hidden = true; $('pFile').value = ''; }
 $('pClose').addEventListener('click', closePhoto); $('pCancel').addEventListener('click', closePhoto);
 $('pFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { pImg = await loadImg(URL.createObjectURL(f)); } catch (err) { $('pMsg').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
+  try { pImg = await PHOTO.open(f); } catch (err) { $('pMsg').textContent = /hei[cf]/i.test(f.type + f.name) ? '이 사진 형식(HEIC)은 열 수 없어요. 카메라 설정에서 JPG로 바꾸거나, 사진을 캡처해서 골라 주세요.' : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
   $('pBody').hidden = false; $('pClose').hidden = true; runPhoto();
 });
 $('pLv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pLv = +b.dataset.l; [...$('pLv').children].forEach(x => x.classList.toggle('sel', x === b)); runPhoto(); });
