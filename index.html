@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>컬러링</title>
-<meta name="claude:search" content="컬러링은 폰에서 손가락으로 색칠하는 컬러링 북 웹앱이에요. 돌하르방, 귤, 성산일출봉, 해녀, 동백꽃, 돌고래 도안을 칸을 탭해 채우거나 직접 그려 칠해요. 연필, 색연필, 크레파스, 마커, 수채화, 물감 붓 질감과 소리가 있고 48색 색연필 팔레트에서 색을 골라요. 내 사진을 선 그림 도안으로 바꿔 칠하고, 그리다 만 그림은 이어서 칠할 수 있어요.">
+<meta name="claude:search" content="컬러링은 폰에서 손가락으로 색칠하는 컬러링 북 웹앱이에요. 돌하르방, 귤, 성산일출봉, 해녀, 동백꽃, 돌고래 도안을 칸을 탭해 채우거나 직접 그려 칠해요. 연필, 색연필, 크레파스, 마커, 수채화, 물감 붓 질감이 있고 48색 색연필 팔레트에서 색을 골라요. 내 사진을 선 그림 도안으로 바꿔 칠하고, 그리다 만 그림은 이어서 칠할 수 있어요.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#ff8a1f">
 <link rel="manifest" href="manifest.webmanifest">
@@ -131,7 +131,6 @@ h2{font-size:19px;margin:26px 0 10px}
     <button class="ib" id="bUndo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12"/></svg></button>
     <button class="ib" id="bRedo" aria-label="다시 하기"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12"/></svg></button>
     <button class="ib" id="bFit" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="ib" id="bSound" aria-label="소리"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sWave" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
     <button class="ib" id="bSave" aria-label="이미지로 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
   </div>
   <div id="stage"><div id="wrap"><canvas id="view"></canvas></div></div>
@@ -174,7 +173,6 @@ h2{font-size:19px;margin:26px 0 10px}
 <script src="catalog.js"></script>
 <script src="dojan.js"></script>
 <script src="engine.js"></script>
-<script src="sound.js"></script>
 <script src="photo.js"></script>
 <script src="app.js"></script>
 </body>

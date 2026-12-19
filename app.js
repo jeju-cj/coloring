@@ -123,7 +123,7 @@ function renderTin() {
   $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
   $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); SND.preload(); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); });
 $('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); });
 $('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref(); });
 $('bClip').addEventListener('click', () => { clip = !clip; $('bClip').setAttribute('aria-pressed', clip); savePref(); toast(clip ? '선 밖으로 안 나가게 칠해요' : '자유롭게 칠해요'); });
@@ -131,11 +131,9 @@ let panelMin = false; try { panelMin = localStorage.getItem('jc-panel') === 'min
 function syncPanel() { $('panel').classList.toggle('min', panelMin); $('bHide').setAttribute('aria-expanded', !panelMin); $('hideTxt').textContent = panelMin ? `도구 펼치기 · ${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}` : '도구 숨기기'; }
 $('bHide').addEventListener('click', () => { panelMin = !panelMin; try { localStorage.setItem('jc-panel', panelMin ? 'min' : 'open'); } catch (e) {} syncPanel(); });
 new ResizeObserver(() => { if (S) fit(); }).observe(stage);
-function syncSound() { $('bSound').classList.toggle('on', SND.on); $('sWave').style.opacity = SND.on ? 1 : 0.15; $('bSound').setAttribute('aria-pressed', SND.on); }
-$('bSound').addEventListener('click', () => { SND.setOn(!SND.on); syncSound(); SND.preload(); toast(SND.on ? (SND.has(tool) ? '소리 켬' : '소리 켬 · 이 도구는 아직 녹음 소리가 없어요') : '소리 끔'); });
 
 async function openEditor(w) {
-  show('editor'); $('ttl').textContent = w.name; SND.preload(); toast('도안 준비 중…', 1200);
+  show('editor'); $('ttl').textContent = w.name; toast('도안 준비 중…', 1200);
   await new Promise(r => setTimeout(r, 30));
   let line;
   if (w.kind === 'photo') { const img = await loadImg(URL.createObjectURL(w.line)); line = E.mk(img.width, img.height); line.getContext('2d').drawImage(img, 0, 0); }
@@ -203,7 +201,7 @@ function tapFill(p) {
   const tex = E.fillTexture(tool, color, m.c, m.bx, m.by, s), r = clampR([m.bx, m.by, m.w, m.h]); if (!r) return;
   pushUndo(r); const T2 = E.TOOLS[tool];
   S.cx.save(); S.cx.globalAlpha = T2.op; S.cx.globalCompositeOperation = T2.blend; S.cx.drawImage(tex, m.bx, m.by); S.cx.restore();
-  draw(r); changed(); SND.scribble(tool);
+  draw(r); changed();
 }
 
 /* strokes */
@@ -212,7 +210,6 @@ function startStroke(pts) {
   const s = E.TOOLS[tool].size * sizeMul * S.unit;
   live = { tool, st: E.newState(tool, tool === 'eraser' ? '#000' : color, s), s, pts: [], box: null, drawn: false, mask: null };
   if (clip) { const id = regionAt(pts[0]); if (id >= 0) live.mask = maskOf(id); }
-  SND.start(tool);
   for (const p of pts) addPoint(p);
 }
 function grow(r) { live.box = live.box ? [Math.min(live.box[0], r[0]), Math.min(live.box[1], r[1]), Math.max(live.box[0] + live.box[2], r[0] + r[2]) - Math.min(live.box[0], r[0]), Math.max(live.box[1] + live.box[3], r[1] + r[3]) - Math.min(live.box[1], r[1])] : r; }
@@ -224,8 +221,7 @@ function addPoint(p, last = false) {
   const x0 = Math.min(...q.map(a => a[0])) - m, y0 = Math.min(...q.map(a => a[1])) - m, x1 = Math.max(...q.map(a => a[0])) + m, y1 = Math.max(...q.map(a => a[1])) + m;
   const r = [x0, y0, x1 - x0, y1 - y0]; grow(r); draw(r);
 }
-function endStroke(commit) {
-  SND.stop(); if (!live) return; const L = live;
+function endStroke(commit) { if (!live) return; const L = live;
   if (commit && L.pts.length === 1) { L.pts.push([L.pts[0][0] + 0.5, L.pts[0][1] + 0.3]); }
   if (commit && L.pts.length >= 2) addPoint(L.pts[L.pts.length - 1], true);
   const r = L.box && clampR(L.box);
@@ -263,7 +259,6 @@ stage.addEventListener('pointermove', e => {
     else addPoint(p);
   }
   const now = performance.now(), sp = Math.hypot(e.clientX - gest.lx, e.clientY - gest.ly) / Math.max(1, now - gest.lt); gest.lt = now; gest.lx = e.clientX; gest.ly = e.clientY;
-  SND.move(sp);
 });
 function up(e) {
   if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
@@ -342,7 +337,7 @@ if ('serviceWorker' in navigator && !(window.claude)) {
   }).catch(() => {});
 }
 
-show('home'); renderHome(); renderTools(); renderTin(); syncSound(); syncPanel();
+show('home'); renderHome(); renderTools(); renderTin(); syncPanel();
 $('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
 // 안드로이드 앱(APK)에서 뒤로 가기·저장
 window.__appBack = () => { if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
