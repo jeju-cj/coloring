@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.3.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.4.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -47,23 +47,27 @@ function show(v) { for (const id of ['home', 'catView', 'worksView', 'editor']) 
 async function renderHome() {
   let list = []; try { list = (await DB.all()) || []; } catch (e) {}
   list.sort((a, b) => b.updated - a.updated);
-  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.items[0].id]}" alt=""></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
+  $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.cover || c.items[0].id]}" alt="" loading="lazy"></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
     `<button class="mi ph" id="tPhoto"><span class="mp">${camIcon}</span><span><b>내 사진으로 만들기</b><small>사진을 색칠 도안으로 바꿔요</small></span></button>` +
+    `<button class="mi sk" id="tBlank"><span class="mp">${skIcon}</span><span><b>빈 스케치북</b><small>도안 없이 마음대로 그려요</small></span></button>` +
     `<button class="mi go" id="tWorks"><span class="mp">${list[0] && list[0].thumb ? `<img src="${list[0].thumb}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'}</span><span><b>이어하기</b><small>${list.length ? `그리다 만 그림 ${list.length}장` : '아직 그리다 만 그림이 없어요'}</small></span></button>`;
 }
 $('home').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'tPhoto') return openPhoto();
   if (t.id === 'tWorks') return openWorks();
+  if (t.id === 'tBlank') return openBlank();
   if (t.dataset.cat) return openCat(t.dataset.cat);
 });
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', goHome));
 function goHome() { show('home'); backTo = 'home'; renderHome(); }
 /* 카테고리: 옆으로 넘기기 (가운데 크게, 양옆 흐리게) */
+const LVN = { 1: '쉬움', 2: '보통', 3: '어려움' };
+function stars(lv) { lv = lv || 1; return '★'.repeat(lv) + '☆'.repeat(3 - lv); }
 function openCat(id, idx = 0) {
   curCat = CATALOG.find(c => c.id === id); if (!curCat) return;
   $('catTtl').textContent = curCat.name; show('catView'); backTo = 'catView';
-  $('car').innerHTML = curCat.items.map((it, i) => `<button class="slide" data-i="${i}" aria-label="${esc(it.name)}"><img src="${DOJAN_URL[it.id]}" alt=""></button>`).join('');
+  $('car').innerHTML = curCat.items.map((it, i) => `<button class="slide" data-i="${i}" aria-label="${esc(it.name)} ${LVN[it.lv] || ''}"><img src="${DOJAN_URL[it.id]}" alt="" loading="lazy"><span class="lvb lv${it.lv || 1}">${stars(it.lv)}</span></button>`).join('');
   requestAnimationFrame(() => { goSlide(idx, false); carFx(); });
 }
 function goSlide(i, smooth = true) { const sl = $('car').children[Math.max(0, Math.min(curCat.items.length - 1, i))]; if (sl) sl.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', inline: 'center', block: 'nearest' }); }
@@ -73,7 +77,7 @@ function carFx() {
   const r = car.getBoundingClientRect(), mid = r.left + r.width / 2; let best = 0, bd = 1e9;
   [...car.children].forEach((sl, i) => { const b = sl.getBoundingClientRect(), d = (b.left + b.width / 2 - mid) / b.width, a = Math.min(1, Math.abs(d));
     sl.style.transform = `scale(${1 - a * 0.2})`; sl.style.filter = a > 0.02 ? `blur(${(a * 3.5).toFixed(1)}px)` : 'none'; sl.style.opacity = 1 - a * 0.45; if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; } });
-  carIdx = best; $('carName').textContent = curCat.items[best].name; $('carNo').textContent = `${best + 1} / ${curCat.items.length}`;
+  carIdx = best; $('carName').textContent = curCat.items[best].name; $('carLv').textContent = `${stars(curCat.items[best].lv)} ${LVN[curCat.items[best].lv] || ''}`; $('carNo').textContent = `${best + 1} / ${curCat.items.length}`;
 }
 $('car').addEventListener('scroll', () => { if (!carRaf) carRaf = requestAnimationFrame(carFx); }, { passive: true });
 $('car').addEventListener('click', e => { const s = e.target.closest('.slide'); if (!s) return; const i = +s.dataset.i; if (i === carIdx) openItem(curCat.items[i]); else goSlide(i); });
@@ -105,7 +109,8 @@ let tool = 'cpencil', color = '#fb9d3a', cname = '귤색', sizeMul = 1, clip = t
 try { const p = JSON.parse(localStorage.getItem('jc-pref') || '{}'); if (p.tool && E.TOOLS[p.tool]) tool = p.tool; if (p.color) { color = p.color; cname = p.cname || ''; } if (p.size) sizeMul = p.size; if (p.clip === false) clip = false; } catch (e) {}
 const savePref = () => { try { localStorage.setItem('jc-pref', JSON.stringify({ tool, color, cname, size: sizeMul, clip })); } catch (e) {} };
 
-function toolIcon(t, c) {
+const TIP = { cpencil: -13, pencil: -13, crayon: -10.5, marker: -11, water: -16, paint: -12, eraser: -10 };
+function toolIcon(t, c, rot = 35) {
   const body = {
     cpencil: `<rect x="-4" y="-2" width="8" height="26" fill="${c}" stroke="#2a2a2a"/><path d="M-4,-2 L0,-13 L4,-2 Z" fill="#f2d7ae" stroke="#2a2a2a"/><path d="M-1.6,-8.5 L0,-13 L1.6,-8.5 Z" fill="${c}"/>`,
     pencil: `<rect x="-4" y="-2" width="8" height="26" fill="#f4c430" stroke="#2a2a2a"/><rect x="-4" y="20" width="8" height="5" fill="#f19cb0" stroke="#2a2a2a"/><path d="M-4,-2 L0,-13 L4,-2 Z" fill="#f2d7ae" stroke="#2a2a2a"/><path d="M-1.6,-8.5 L0,-13 L1.6,-8.5 Z" fill="#333"/>`,
@@ -115,7 +120,7 @@ function toolIcon(t, c) {
     paint: `<rect x="-2.5" y="4" width="5" height="20" fill="#7a4a2a" stroke="#2a2a2a"/><rect x="-5" y="-2" width="10" height="7" fill="#ccc" stroke="#2a2a2a"/><path d="M-5,-2 L-5,-11 C-2,-13 2,-13 5,-11 L5,-2 Z" fill="${c}" stroke="#2a2a2a"/>`,
     eraser: `<rect x="-7" y="-10" width="14" height="30" rx="3" fill="#fff" stroke="#2a2a2a"/><rect x="-7" y="6" width="14" height="14" rx="2" fill="#5b8fd6" stroke="#2a2a2a"/>`,
   }[t];
-  return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 21) rotate(35)" stroke-width="1.3">${body}</g></svg>`;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 21) rotate(${rot})" stroke-width="1.3">${body}</g></svg>`;
 }
 function renderTools() {
   $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('');
@@ -141,8 +146,13 @@ $('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref()
 const ring = $('ring');
 function showRing(cx, cy) { const r = stage.getBoundingClientRect(), d = Math.max(4, brushPx()), i = ring.firstChild, ic = ring.lastChild;
   ring.style.transform = `translate(${cx - r.left}px,${cy - r.top}px)`; i.style.width = i.style.height = d + 'px';
-  ic.style.left = (d / 2 + 4) + 'px'; ic.style.top = (-d / 2 - 38) + 'px'; ring.style.display = 'block'; }
-function ringIcon() { ring.lastChild.innerHTML = toolIcon(tool, color); }
+  ring.style.display = 'block'; }
+const CUR = 78; // 손에 쥔 크기 느낌으로
+function ringIcon() { // 필기도구 끝이 칠해지는 점(고리 가운데)에 닿게, 오른손으로 쥔 각도로
+  const ic = ring.lastChild, a = -35 * Math.PI / 180, ty = TIP[tool] || -13;
+  const tx = 20 - ty * Math.sin(a), tyy = 21 + ty * Math.cos(a);
+  ic.innerHTML = toolIcon(tool, color, -35); ic.style.width = ic.style.height = CUR + 'px';
+  ic.style.left = (-tx / 40 * CUR) + 'px'; ic.style.top = (-tyy / 40 * CUR) + 'px'; }
 function hideRing() { ring.style.display = 'none'; }
 $('bClip').addEventListener('click', () => { clip = !clip; $('bClip').setAttribute('aria-pressed', clip); savePref(); toast(clip ? '선 밖으로 안 나가게 칠해요' : '자유롭게 칠해요'); });
 let panelMin = false; try { panelMin = localStorage.getItem('jc-panel') === 'min'; } catch (e) {}
@@ -150,11 +160,17 @@ function syncPanel() { $('panel').classList.toggle('min', panelMin); $('bHide').
 $('bHide').addEventListener('click', () => { panelMin = !panelMin; try { localStorage.setItem('jc-panel', panelMin ? 'min' : 'open'); } catch (e) {} syncPanel(); });
 new ResizeObserver(() => { if (S) fit(); }).observe(stage);
 
+const skIcon = '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="#2a2a2a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><rect x="9" y="10" width="30" height="32" rx="3" fill="#fff"/><path d="M14 6v8M20 6v8M26 6v8M32 6v8"/><path d="M16 33c4-7 8 2 12-5s5-3 6-1" stroke="#ff8a1f"/></svg>';
+async function openBlank() {
+  backTo = 'home'; const n = (await DB.all() || []).filter(w => w.kind === 'blank').length + 1;
+  openEditor({ kind: 'blank', name: `스케치북 ${n}` });
+}
 async function openEditor(w) {
   show('editor'); $('ttl').textContent = w.name; toast('도안 준비 중…', 1200);
   await new Promise(r => setTimeout(r, 30));
   let line;
   if (w.kind === 'photo') { const img = await loadImg(URL.createObjectURL(w.line)); line = E.mk(img.width, img.height); line.getContext('2d').drawImage(img, 0, 0); }
+  else if (w.kind === 'blank') { line = E.mk(1200, 1600); const lx = line.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, 1200, 1600); }
   else { const img = await loadImg(DOJAN_URL[w.dojan]); line = E.mk(1200, 1600); const lx = line.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, 1200, 1600); lx.drawImage(img, 0, 0, 1200, 1600); }
   const W = line.width, H = line.height, col = E.mk(W, H);
   if (w.color) { try { const ci = await loadImg(URL.createObjectURL(w.color)); col.getContext('2d').drawImage(ci, 0, 0, W, H); } catch (e) {} }
@@ -183,7 +199,7 @@ function clampR(r) { const x = Math.max(0, Math.floor(r[0])), y = Math.max(0, Ma
 function liveTex(r) { // masked live stroke for rect r
   const [x, y, w, h] = r, c = E.mk(w, h), t = c.getContext('2d'); t.drawImage(S.raw, x, y, w, h, 0, 0, w, h);
   E.applyGrain(c, live.tool, x, y);
-  if (live.mask) { t.globalCompositeOperation = 'destination-in'; t.drawImage(live.mask.c, live.mask.bx - x, live.mask.by - y); }
+  if (live.mask) { t.globalCompositeOperation = 'destination-in'; t.drawImage(live.mask.c, live.mask.bx - x, live.mask.by - y); t.globalCompositeOperation = 'source-over'; }
   return c;
 }
 function flush() {
@@ -227,9 +243,13 @@ let live = null;
 function startStroke(pts) {
   const s = E.TOOLS[tool].size * sizeMul * S.unit;
   live = { tool, st: E.newState(tool, tool === 'eraser' ? '#000' : color, s), s, pts: [], box: null, drawn: false, mask: null };
-  if (clip) { const id = regionAt(pts[0]); if (id >= 0) live.mask = maskOf(id); }
+  if (clip) { // 처음 닿은 점들 중 가장 많이 들어간 칸 (선 위에서 시작해도 엉뚱한 칸이 안 잡히게)
+    const cnt = new Map(); for (const q of pts) { const X = Math.round(q[0]), Y = Math.round(q[1]); if (X < 0 || Y < 0 || X >= S.R.W || Y >= S.R.H) continue; const l = S.R.lab[Y * S.R.W + X]; if (l >= 0) cnt.set(l, (cnt.get(l) || 0) + 1); }
+    let id = -1, bc = 0; for (const [l, c] of cnt) if (c > bc) { bc = c; id = l; } if (id < 0) id = regionAt(pts[0]);
+    if (id >= 0) live.mask = maskOf(id); }
   for (const p of pts) addPoint(p);
 }
+function isLight(c) { const h = c.replace('#', ''); if (h.length !== 6) return false; return [0, 2, 4].every(i => parseInt(h.substr(i, 2), 16) > 232); }
 function grow(r) { live.box = live.box ? [Math.min(live.box[0], r[0]), Math.min(live.box[1], r[1]), Math.max(live.box[0] + live.box[2], r[0] + r[2]) - Math.min(live.box[0], r[0]), Math.max(live.box[1] + live.box[3], r[1] + r[3]) - Math.min(live.box[1], r[1])] : r; }
 function addPoint(p, last = false) {
   const P = live.pts; if (P.length && !last && Math.hypot(p[0] - P[P.length - 1][0], p[1] - P[P.length - 1][1]) < 1.5 * S.unit) return;
@@ -245,8 +265,8 @@ function endStroke(commit) { if (!live) return; const L = live;
   const r = L.box && clampR(L.box);
   if (commit && r) {
     const tex = liveTex(r); if (L.tool === 'water') E.waterRim(tex, L.st.color);
-    pushUndo(r); const T2 = E.TOOLS[L.tool];
-    S.cx.save(); S.cx.globalAlpha = T2.op; S.cx.globalCompositeOperation = T2.blend; S.cx.drawImage(tex, r[0], r[1]); S.cx.restore(); changed();
+    pushUndo(r); const T2 = E.TOOLS[L.tool], lift = L.tool === 'water' && isLight(L.st.color);
+    S.cx.save(); S.cx.globalAlpha = lift ? 0.45 : T2.op; S.cx.globalCompositeOperation = lift ? 'source-over' : T2.blend; S.cx.drawImage(tex, r[0], r[1]); S.cx.restore(); changed();
   }
   if (r) S.rx.clearRect(r[0], r[1], r[2], r[3]);
   live = null; if (r) draw(r);
@@ -325,33 +345,33 @@ function showSave(c, msg) { $('saveMsg').textContent = msg; $('saveImg').src = c
 $('saveClose').addEventListener('click', () => { $('saveSheet').hidden = true; });
 
 /* 사진 도안 */
-let pImg = null, pLv = 2, pLine = null;
+let pImg = null, pLine = null, pSess = null, pRun = 0;
 function openPhoto() { $('photoSheet').hidden = false; $('pBody').hidden = true; $('pMsg').textContent = ''; $('pClose').hidden = false; }
-function closePhoto() { $('photoSheet').hidden = true; $('pFile').value = ''; }
+function closePhoto() { $('photoSheet').hidden = true; $('pFile').value = ''; if (pSess) { pSess.close(); pSess = null; } pRun++; }
 $('pClose').addEventListener('click', closePhoto); $('pCancel').addEventListener('click', closePhoto);
 $('pFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try { pImg = await PHOTO.open(f); } catch (err) { $('pMsg').textContent = /hei[cf]/i.test(f.type + f.name) ? '이 사진 형식(HEIC)은 열 수 없어요. 카메라 설정에서 JPG로 바꾸거나, 사진을 캡처해서 골라 주세요.' : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
   $('pBody').hidden = false; $('pClose').hidden = true; runPhoto();
 });
-$('pLv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pLv = +b.dataset.l; [...$('pLv').children].forEach(x => x.classList.toggle('sel', x === b)); runPhoto(); });
-let pRun = 0;
 async function runPhoto() {
-  if (!pImg) return; const my = ++pRun;
-  $('pGo').disabled = true; $('pMsg').textContent = '사진을 살펴보는 중…';
-  let line;
-  try {
-    line = await PHOTO.convert(pImg, pLv, 1600, () => {}, p => { if (my === pRun) $('pMsg').textContent = `물체 윤곽을 찾는 중… ${Math.round(p * 100)}%`; });
-  } catch (err) {
-    if (my === pRun) $('pMsg').textContent = '도안을 만들지 못했어요. 처음 한 번은 인터넷이 연결돼 있어야 해요. 다시 눌러 주세요.';
-    return;
-  }
-  if (my !== pRun) return; pLine = line;
-  const pv = $('pPrev'); pv.width = pLine.width / 2; pv.height = pLine.height / 2; pv.getContext('2d').drawImage(pLine, 0, 0, pv.width, pv.height);
-  $('pMsg').textContent = '마음에 들면 아래 버튼을 눌러요. 단계를 바꿔 볼 수도 있어요.'; $('pGo').disabled = false;
+  if (!pImg) return; const my = ++pRun; if (pSess) { pSess.close(); pSess = null; }
+  $('pGo').disabled = true; $('pDet').disabled = true; $('pMsg').textContent = '사진을 살펴보는 중…';
+  const pv = $('pPrev'); pv.getContext('2d').clearRect(0, 0, pv.width, pv.height);
+  try { const s = await PHOTO.prepare(pImg, p => { if (my === pRun) $('pMsg').textContent = `물체 윤곽을 찾는 중… ${Math.round(p * 100)}%`; }); if (my !== pRun) { s.close(); return; } pSess = s; }
+  catch (err) { if (my === pRun) $('pMsg').textContent = '도안을 만들지 못했어요. 처음 한 번은 인터넷이 연결돼 있어야 해요. 다시 골라 주세요.'; return; }
+  $('pDet').disabled = false; await redrawPhoto();
 }
+let pBusy = false, pAgain = false;
+async function redrawPhoto() {
+  if (!pSess) return; if (pBusy) { pAgain = true; return; } pBusy = true;
+  try { do { pAgain = false; const c = await pSess.draw(+$('pDet').value / 100); if (c) { pLine = c; const pv = $('pPrev'); pv.width = c.width / 2; pv.height = c.height / 2; pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height); } } while (pAgain && pSess); }
+  catch (e) { $('pMsg').textContent = '선을 그리지 못했어요. 사진을 다시 골라 주세요.'; }
+  pBusy = false; if (pLine) { $('pMsg').textContent = '막대를 왼쪽으로 밀면 큰 윤곽만, 오른쪽으로 밀면 더 자세해져요.'; $('pGo').disabled = false; }
+}
+$('pDet').addEventListener('input', redrawPhoto);
 $('pGo').addEventListener('click', async () => {
-  if (!pLine) return; const line = await blobOf(pLine); closePhoto();
+  if (!pLine) return; const line = await blobOf(pLine); closePhoto(); pLine = null;
   const n = (await DB.all() || []).filter(w => w.kind === 'photo').length + 1;
   openEditor({ kind: 'photo', name: `내 사진 도안 ${n}`, line });
 });

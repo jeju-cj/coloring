@@ -91,11 +91,7 @@ function teed(x,H,Wd,prog){
 self.LINEART = { teed, setWeights(buf){ W=new Float32Array(buf); } };
 
 // ---------- 앞뒤 처리 ----------
-const LV = { // 작업 크기, 강한선/약한선 기준, 혼자 떨어진 짧은 선, 잔가지, 끊긴 곳 잇기 거리
-  1: { size: 480, hi: .55, lo: .28, minLen: 36, spur: 10, gap: 12 },
-  2: { size: 560, hi: .45, lo: .21, minLen: 24, spur: 8, gap: 11 },
-  3: { size: 640, hi: .36, lo: .16, minLen: 14, spur: 6, gap: 9 },
-};
+
 function bilateral(R, G, B, w, h, r, ss, sr) {
   const N = w * h, oR = new Float32Array(N), oG = new Float32Array(N), oB = new Float32Array(N);
   const sw = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const g = Math.exp(-(dx * dx + dy * dy) / (2 * ss * ss)); if (g > .02) sw.push(dx, dy, g); }
@@ -145,58 +141,189 @@ function trace(m, w, h) { // 뼈대 → 선 조각들 (점 번호 배열)
   for (let i = 0; i < w * h; i++) if (m[i] && deg[i] === 2 && !seen[i]) { seen[i] = 1; const n = nb(i); const c = walk(i, n[0]); out.push(c); }
   return { chains: out, deg };
 }
-function clean(m, w, h, C) {
-  for (let it = 0; it < 3; it++) {
-    const { chains, deg } = trace(m, w, h); let rm = 0;
-    for (const c of chains) { const a = deg[c[0]], b = deg[c[c.length - 1]], L = c.length, loop = c[0] === c[c.length - 1];
-      const iso = !loop && a <= 1 && b <= 1, spur = !loop && ((a <= 1) !== (b <= 1));
-      if ((iso || loop) && L < C.minLen || spur && L < C.spur && it < 2) { for (const i of c) if (deg[i] <= 2) { m[i] = 0; rm++; } else if (iso) m[i] = 0; } }
-    if (!rm) break; thin(m, w, h);
-  }
-  // 외톨이 점
-  for (let i = 0; i < w * h; i++) if (m[i]) { const x = i % w, y = (i / w) | 0; let n = 0; for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && m[yy * w + xx]) n++; } if (!n) m[i] = 0; }
-  return m;
+// 끝점: 고리 둘레에서 선이 한 번만 이어지는 점
+function isEnd(m, w, h, i) {
+  const x = i % w, y = (i / w) | 0; let B = 0, A = 0, prev = 0, first = -1;
+  for (let k = 0; k < 8; k++) { const [dx, dy] = NB[k], xx = x + dx, yy = y + dy, v = (xx >= 0 && yy >= 0 && xx < w && yy < h && m[yy * w + xx]) ? 1 : 0;
+    if (k === 0) first = v; else if (!prev && v) A++; prev = v; B += v; }
+  if (!prev && first) A++;
+  return B === 0 || (A === 1 && B <= 3);
 }
-function bridges(m, w, h, C) { // 끊긴 끝을 가까운 선이나 테두리에 잇기
-  const { chains, deg } = trace(m, w, h), owner = new Int32Array(w * h).fill(-1), idx = new Int32Array(w * h);
-  chains.forEach((c, k) => c.forEach((i, t) => { if (deg[i] <= 2) { owner[i] = k; idx[i] = t; } }));
-  const add = [];
-  chains.forEach((c, k) => { if (c[0] === c[c.length - 1]) return;
-    for (const end of [0, 1]) { const p = end ? c[c.length - 1] : c[0]; if (deg[p] !== 1) continue;
-      const back = end ? c[Math.max(0, c.length - 6)] : c[Math.min(c.length - 1, 5)];
-      const px = p % w, py = (p / w) | 0; let dx = px - back % w, dy = py - ((back / w) | 0); const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-      const G = C.gap; let best = null, bs = 1e9;
-      for (let yy = Math.max(0, py - G); yy <= Math.min(h - 1, py + G); yy++) for (let xx = Math.max(0, px - G); xx <= Math.min(w - 1, px + G); xx++) {
-        const q = yy * w + xx; if (!m[q] || q === p) continue; const vx = xx - px, vy = yy - py, d = Math.hypot(vx, vy); if (d > G || d < 1.5) continue;
-        if (owner[q] === k && Math.abs(idx[q] - (end ? c.length - 1 : 0)) < G * 3) continue;
-        const cos = (vx * dx + vy * dy) / d; if (cos < .3) continue; const s = d * (2 - cos); if (s < bs) { bs = s; best = [xx, yy]; } }
-      // 테두리
-      const bd = [[px, -1, px], [px, h, px]]; const toB = [[px / Math.max(.2, -dx), 0, py], [(w - 1 - px) / Math.max(.2, dx), w - 1, py], [py / Math.max(.2, -dy), px, 0], [(h - 1 - py) / Math.max(.2, dy), px, h - 1]];
-      for (const [d, bx, by] of toB) if (d <= G && d * 1.2 < bs) { bs = d * 1.2; best = [bx, by]; }
-      if (best) add.push([px, py, best[0], best[1]]); } });
-  return add;
+function pruneEnds(m, w, h) { // 끝이 열린 가지를 모두 지워서 닫힌 선만 남겨요
+  let q = []; for (let i = 0; i < w * h; i++) if (m[i] && isEnd(m, w, h, i)) q.push(i);
+  while (q.length) { const nq = [];
+    for (const i of q) { if (!m[i] || !isEnd(m, w, h, i)) continue; m[i] = 0; const x = i % w, y = (i / w) | 0;
+      for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && m[yy * w + xx]) nq.push(yy * w + xx); } }
+    q = nq; }
+}
+function drawSeg(m, w, h, x0, y0, x1, y1) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; for (let k = 0; k <= n; k++) { const t = n ? k / n : 0, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t); if (x >= 0 && y >= 0 && x < w && y < h) m[y * w + x] = 1; } }
+function link(m, w, h, R) { // 끊긴 끝을 가까운 선이나 테두리에 이어요
+  const ends = []; for (let i = 0; i < w * h; i++) if (m[i] && isEnd(m, w, h, i)) ends.push(i);
+  const dist = new Int32Array(w * h).fill(-1), segs = [];
+  for (const p of ends) {
+    // 자기 선을 따라 2R 안쪽 점들 (제외 대상) + 방향
+    const own = [p]; dist[p] = 0; let sx = 0, sy = 0, sn = 0;
+    for (let qi = 0; qi < own.length; qi++) { const i = own[qi], d = dist[i]; if (d >= R * 2) continue; const x = i % w, y = (i / w) | 0;
+      if (d > 0 && d <= 6) { sx += x; sy += y; sn++; }
+      for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (m[j] && dist[j] < 0) { dist[j] = d + 1; own.push(j); } } }
+    const px = p % w, py = (p / w) | 0; let dx = 0, dy = 0; if (sn) { dx = px - sx / sn; dy = py - sy / sn; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; }
+    let best = null, bs = 1e9;
+    for (let yy = Math.max(0, py - R); yy <= Math.min(h - 1, py + R); yy++) for (let xx = Math.max(0, px - R); xx <= Math.min(w - 1, px + R); xx++) {
+      const q = yy * w + xx; if (!m[q] || dist[q] >= 0) continue; const vx = xx - px, vy = yy - py, d = Math.hypot(vx, vy); if (d > R) continue;
+      const cos = sn ? (vx * dx + vy * dy) / d : 1; if (cos < (d < R * .45 ? -.3 : .25)) continue; const sc = d * (1.7 - cos); if (sc < bs) { bs = sc; best = [xx, yy]; } }
+    for (const [d, bx, by] of [[px, 0, py], [w - 1 - px, w - 1, py], [py, px, 0], [h - 1 - py, px, h - 1]]) {
+      if (d > R) continue; const vx = bx - px, vy = by - py, l = Math.hypot(vx, vy) || 1, cos = sn ? (vx * dx + vy * dy) / l : 1; if (cos < .2) continue; const sc = d * (1.7 - cos) * .9; if (sc < bs) { bs = sc; best = [bx, by]; } }
+    for (const i of own) dist[i] = -1;
+    if (best) segs.push([px, py, best[0], best[1]]);
+  }
+  for (const s of segs) drawSeg(m, w, h, ...s);
+  return segs.length;
+}
+function labelRegions(m, w, h) { // 선이 아닌 칸에 번호 (4방향)
+  const lab = new Int32Array(w * h).fill(-1), area = []; let n = 0; const st = [];
+  for (let i = 0; i < w * h; i++) { if (m[i] || lab[i] >= 0) continue; lab[i] = n; st.push(i); let a = 0;
+    while (st.length) { const j = st.pop(); a++; const x = j % w, y = (j / w) | 0;
+      if (x > 0 && !m[j - 1] && lab[j - 1] < 0) { lab[j - 1] = n; st.push(j - 1); } if (x < w - 1 && !m[j + 1] && lab[j + 1] < 0) { lab[j + 1] = n; st.push(j + 1); }
+      if (y > 0 && !m[j - w] && lab[j - w] < 0) { lab[j - w] = n; st.push(j - w); } if (y < h - 1 && !m[j + w] && lab[j + w] < 0) { lab[j + w] = n; st.push(j + w); } }
+    area.push(a); n++; }
+  return { lab, area };
+}
+function mergeSmall(m, e, w, h, minA) { // 너무 작은 칸은 옆 칸과 합쳐요 (사이 선을 지움)
+  for (let it = 0; it < 6; it++) {
+    const { lab, area } = labelRegions(m, w, h); const small = []; area.forEach((a, k) => { if (a < minA) small.push(k); }); if (!small.length) return;
+    small.sort((a, b) => area[a] - area[b]);
+    // 선 픽셀마다 이웃 칸 목록
+    const pairs = new Map(); const done = new Set(); const smallSet = new Set(small);
+    for (let i = 0; i < w * h; i++) { if (!m[i]) continue; const x = i % w, y = (i / w) | 0, ls = new Set();
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const l = lab[yy * w + xx]; if (l >= 0) ls.add(l); }
+      const arr = [...ls]; for (const a of arr) { if (!smallSet.has(a)) continue; for (const b of arr) if (b !== a) { const k = a + ',' + b; let v = pairs.get(k); if (!v) pairs.set(k, v = []); v.push(i); } } }
+    let changed = false;
+    for (const a of small) { if (done.has(a)) continue; let best = null, bs = -1;
+      for (const [k, px] of pairs) { const [x, y] = k.split(','); if (+x !== a || done.has(+y)) continue; let es = 0; for (const i of px) es += e[i]; const sc = px.length / (1 + es / px.length * 3); if (sc > bs) { bs = sc; best = [+y, px]; } }
+      if (!best) continue; for (const i of best[1]) m[i] = 0; done.add(a); done.add(best[0]); changed = true; }
+    if (!changed) return; thin(m, w, h); dropSpurs(m, w, h, 12);
+  }
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+function endDir(m, w, h, p, k) { // 끝점에서 선을 따라 k칸 거슬러 간 방향
+  const seen = new Set([p]); let cur = p, sx = 0, sy = 0, n = 0;
+  for (let s = 0; s < k; s++) { const x = cur % w, y = (cur / w) | 0; let nx = -1;
+    for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (m[j] && !seen.has(j)) { nx = j; break; } }
+    if (nx < 0) break; seen.add(nx); cur = nx; sx += cur % w; sy += (cur / w) | 0; n++; }
+  if (!n) return null; const px = p % w, py = (p / w) | 0; let dx = px - sx / n, dy = py - sy / n; const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l, seen];
+}
+function extend(m, w, h, L) { // 남은 끝을 가던 방향으로 늘려 선이나 테두리에 닿게
+  const ends = []; for (let i = 0; i < w * h; i++) if (m[i] && isEnd(m, w, h, i)) ends.push(i); let n = 0;
+  for (const p of ends) { const d = endDir(m, w, h, p, 8); if (!d) continue; const [dx, dy, own] = d, px = p % w, py = (p / w) | 0;
+    for (let s = 2; s <= L; s++) { const x = Math.round(px + dx * s), y = Math.round(py + dy * s);
+      if (x <= 0 || y <= 0 || x >= w - 1 || y >= h - 1) { drawSeg(m, w, h, px, py, Math.max(0, Math.min(w - 1, x)), Math.max(0, Math.min(h - 1, y))); n++; break; }
+      let hit = false; for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + oy) * w + x + ox; if (m[j] && !own.has(j)) { hit = true; break; } }
+      if (hit) { drawSeg(m, w, h, px, py, x, y); n++; break; } } }
+  return n;
+}
+function dropSpurs(m, w, h, maxLen) { // 끝이 열린 짧은 조각 지우기
+  for (let it = 0; it < 3; it++) { const { chains, deg } = trace(m, w, h); let rm = 0;
+    for (const c of chains) { const a = c[0], b = c[c.length - 1]; if (a === b) continue; const ea = isEnd(m, w, h, a), eb = isEnd(m, w, h, b);
+      if ((ea || eb) && c.length < maxLen) { for (const i of c) if (deg[i] <= 2 || isEnd(m, w, h, i)) { m[i] = 0; rm++; } } }
+    if (!rm) break; thin(m, w, h); }
+}
+// ---- 닫힌 칸 나누기 (워터셰드): 선이 칸과 칸의 경계라서 절대 끊기지 않아요 ----
+function blur1(e, w, h) { const o = new Float32Array(w * h), t = new Float32Array(w * h), k = [.25, .5, .25];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let d = -1; d <= 1; d++) s += k[d + 1] * e[y * w + Math.min(w - 1, Math.max(0, x + d))]; t[y * w + x] = s; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let d = -1; d <= 1; d++) s += k[d + 1] * t[Math.min(h - 1, Math.max(0, y + d)) * w + x]; o[y * w + x] = s; }
+  return o; }
+function chamfer(B, w, h) { // 선(B=1)까지 거리
+  const D = new Float32Array(w * h); for (let i = 0; i < w * h; i++) D[i] = B[i] ? 0 : 1e6;
+  const r2 = Math.SQRT2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let d = D[i];
+    if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - w] + 1); if (x > 0) d = Math.min(d, D[i - w - 1] + r2); if (x < w - 1) d = Math.min(d, D[i - w + 1] + r2); } D[i] = d; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let d = D[i];
+    if (x < w - 1) d = Math.min(d, D[i + 1] + 1); if (y < h - 1) { d = Math.min(d, D[i + w] + 1); if (x < w - 1) d = Math.min(d, D[i + w + 1] + r2); if (x > 0) d = Math.min(d, D[i + w - 1] + r2); } D[i] = d; }
+  return D;
+}
+function watershed(e0, w, h) {
+  const N = w * h, e = blur1(e0, w, h), lab = new Int32Array(N), q = new Uint8Array(N);
+  const Bm = new Uint8Array(N); for (let i = 0; i < N; i++) Bm[i] = e[i] > .2 ? 1 : 0;
+  // 테두리도 선으로 봐요
+  const D = chamfer(Bm, w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; D[i] = Math.min(D[i], x + 1, y + 1, w - x, h - y); }
+  // 씨앗: 선에서 가장 먼 곳들 (틈으로 이어진 칸도 따로 씨앗이 생겨 경계가 닫혀요)
+  const mk = new Uint8Array(N), Rr = 4;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, d = D[i]; if (d < 2) continue; let ok = true;
+    for (let dy = -Rr; dy <= Rr && ok; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -Rr; dx <= Rr; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; if (D[yy * w + xx] > d) { ok = false; break; } } }
+    if (ok) mk[i] = 1; }
+  let n = 0; const st = [];
+  for (let i = 0; i < N; i++) { if (!mk[i] || lab[i]) continue; n++; lab[i] = n; st.push(i);
+    while (st.length) { const j = st.pop(), x = j % w, y = (j / w) | 0;
+      for (const [dx, dy] of NB) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const k = yy * w + xx; if (mk[k] && !lab[k]) { lab[k] = n; st.push(k); } } } }
+  if (!n) { lab.fill(1); return { lab, n: 1, e }; }
+  const pr = new Float32Array(N); for (let i = 0; i < N; i++) pr[i] = Math.min(1, e[i] * .8 + .2 * (1 - Math.min(D[i], 24) / 24));
+  const B = 512, bk = Array.from({ length: B }, () => []), lv = v => Math.min(B - 1, (v * (B - 1)) | 0);
+  const nbs = j => { const x = j % w, y = (j / w) | 0; return [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1]; };
+  for (let i = 0; i < N; i++) if (lab[i] > 0) for (const k of nbs(i)) if (k >= 0 && !lab[k] && !q[k]) { q[k] = 1; bk[lv(pr[k])].push(k); }
+  for (let b = 0; b < B; b++) { const L = bk[b];
+    for (let ix = 0; ix < L.length; ix++) { const j = L[ix]; let l = 0; for (const k of nbs(j)) if (k >= 0 && lab[k] > 0) { l = lab[k]; break; }
+      lab[j] = l; for (const k of nbs(j)) if (k >= 0 && !lab[k] && !q[k]) { q[k] = 1; bk[Math.max(b, lv(pr[k]))].push(k); } } }
+  return { lab, n, e };
+}
+function regionsAt(W, w, h, t) {
+  const { lab, n, e } = W, N = w * h, area = new Float64Array(n + 1), par = new Int32Array(n + 1);
+  for (let i = 0; i < N; i++) area[lab[i]]++; for (let i = 0; i <= n; i++) par[i] = i;
+  const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const adj = Array.from({ length: n + 1 }, () => new Map());
+  const addE = (a, b, v) => { if (a === b) return; let r = adj[a].get(b); if (!r) { r = [0, 0]; adj[a].set(b, r); adj[b].set(a, r); } r[0] += v; r[1]++; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, a = lab[i];
+    if (x < w - 1 && lab[i + 1] !== a) addE(a, lab[i + 1], Math.max(e[i], e[i + 1]));
+    if (y < h - 1 && lab[i + w] !== a) addE(a, lab[i + w], Math.max(e[i], e[i + w])); }
+  const merge = (a, b) => { // b → a
+    if (adj[a].size < adj[b].size) [a, b] = [b, a];
+    par[b] = a; area[a] += area[b]; adj[a].delete(b);
+    for (const [c, r] of adj[b]) { if (c === a) continue; adj[c].delete(b); const ex = adj[a].get(c); if (ex) { ex[0] += r[0]; ex[1] += r[1]; } else { adj[a].set(c, r); adj[c].set(a, r); } }
+    adj[b] = new Map(); return a; };
+  const tau = .5 - .28 * t, minA = N * (.012 * Math.pow(1 - t, 2) + .00025), minLen = 6 + 30 * (1 - t);
+  // 1) 약한 경계부터 합치기
+  let heap = []; const push = (s, a, b) => { heap.push([s, a, b]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const str = r => r[0] / r[1] - (r[1] < minLen ? .15 * (1 - r[1] / minLen) : 0);
+  for (let a = 1; a <= n; a++) for (const [b, r] of adj[a]) if (a < b) push(str(r), a, b);
+  while (heap.length) { const [s, a, b] = pop(); if (s >= tau) break; if (find(a) !== a || find(b) !== b) continue; const r = adj[a].get(b); if (!r || Math.abs(str(r) - s) > 1e-9) continue;
+    const c = merge(a, b); for (const [d, rr] of adj[c]) push(str(rr), Math.min(c, d), Math.max(c, d)); }
+  // 2) 너무 작은 칸은 경계가 가장 약한 이웃과 합치기
+  for (let it = 0; it < 8; it++) { let ch = false; const roots = []; for (let a = 1; a <= n; a++) if (find(a) === a && area[a] < minA) roots.push(a);
+    roots.sort((a, b) => area[a] - area[b]);
+    for (const a0 of roots) { const a = find(a0); if (a !== a0 || area[a] >= minA) continue; let best = -1, bs = 1e9; for (const [b, r] of adj[a]) { const s = str(r); if (s < bs) { bs = s; best = b; } } if (best > 0) { merge(best, a); ch = true; } }
+    if (!ch) break; }
+  const fl = new Int32Array(N); for (let i = 0; i < N; i++) fl[i] = find(lab[i]);
+  return fl;
+}
+function linesAt(W, w, h, t) { // t: 0 = 배경과 큰 윤곽만, 1 = 찾은 선 모두
+  const fl = regionsAt(W, w, h, t), m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if ((x < w - 1 && fl[i + 1] !== fl[i]) || (y < h - 1 && fl[i + w] !== fl[i])) m[i] = 1; }
+  thin(m, w, h);
+  let open = 0; for (let i = 0; i < w * h; i++) if (m[i] && isEnd(m, w, h, i)) { const x = i % w, y = (i / w) | 0; if (x > 1 && y > 1 && x < w - 2 && y < h - 2) open++; }
+  return { lines: polylines(m, w, h), w, h, open };
 }
 function polylines(m, w, h) {
   const { chains } = trace(m, w, h);
   return chains.filter(c => c.length >= 2).map(c => c.map(i => [i % w + .5, ((i / w) | 0) + .5]));
 }
-function photoToLines(rgba, w, h, lv, prog) {
-  const C = LV[lv] || LV[2], N = w * h;
+function edgeMap(rgba, w, h, prog) {
+  const N = w * h;
   let R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
   for (let i = 0; i < N; i++) { R[i] = rgba[i * 4]; G[i] = rgba[i * 4 + 1]; B[i] = rgba[i * 4 + 2]; }
   [R, G, B] = bilateral(R, G, B, w, h, 4, 3, 30); [R, G, B] = bilateral(R, G, B, w, h, 4, 3, 30); prog(.1);
   const x = new Float32Array(3 * N); for (let i = 0; i < N; i++) { x[i] = B[i] - 103.939; x[N + i] = G[i] - 116.779; x[2 * N + i] = R[i] - 123.68; }
-  const e = teed(x, h, w, p => prog(.1 + p * .75));
-  let m = hysteresis(e, w, h, C.hi, C.lo); thin(m, w, h); clean(m, w, h, C);
-  const br = bridges(m, w, h, C); prog(.95);
-  return { lines: polylines(m, w, h), bridges: br, w, h };
+  return teed(x, h, w, p => prog(.1 + p * .85));
 }
-self.LINEART.photoToLines = photoToLines; self.LINEART.LV = LV;
+self.LINEART.edgeMap = edgeMap; self.LINEART.linesAt = linesAt; self.LINEART.watershed = watershed;
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  let ready = null;
+  let ready = null, E0 = null;
   self.onmessage = async ev => { const d = ev.data;
-    try { if (!ready) ready = fetch(d.weights).then(r => { if (!r.ok) throw new Error('weights'); return r.arrayBuffer(); }).then(b => self.LINEART.setWeights(b));
-      await ready; const r = photoToLines(new Uint8ClampedArray(d.rgba), d.w, d.h, d.lv, p => self.postMessage({ type: 'prog', p }));
-      self.postMessage({ type: 'done', r });
+    try {
+      if (d.cmd === 'model') {
+        if (!ready) ready = fetch(d.weights).then(r => { if (!r.ok) throw new Error('weights'); return r.arrayBuffer(); }).then(b => self.LINEART.setWeights(b));
+        await ready; { const e = edgeMap(new Uint8ClampedArray(d.rgba), d.w, d.h, p => self.postMessage({ type: 'prog', p })); E0 = { W: watershed(e, d.w, d.h), w: d.w, h: d.h }; }
+        self.postMessage({ type: 'model' });
+      } else if (d.cmd === 'lines') { self.postMessage({ type: 'lines', id: d.id, r: linesAt(E0.W, E0.w, E0.h, d.t) }); }
     } catch (err) { ready = null; self.postMessage({ type: 'err', msg: String(err && err.message || err) }); } };
 }

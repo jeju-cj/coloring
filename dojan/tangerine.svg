@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800"><rect width="600" height="800" fill="#fff"/><g fill="#fff" stroke="#2a2a2a" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="592" height="792" rx="18"/>
+<circle cx="38.3" cy="63.5" r="7.2"/>
+<circle cx="26.5" cy="68.3" r="7.2"/>
+<circle cx="21.7" cy="56.5" r="7.2"/>
+<circle cx="33.5" cy="51.7" r="7.2"/>
+<circle cx="30.0" cy="60.0" r="4.5"/>
+<circle cx="123.3" cy="103.5" r="7.2"/>
+<circle cx="111.5" cy="108.3" r="7.2"/>
+<circle cx="106.7" cy="96.5" r="7.2"/>
+<circle cx="118.5" cy="91.7" r="7.2"/>
+<circle cx="115.0" cy="100.0" r="4.5"/>
+<circle cx="208.3" cy="63.5" r="7.2"/>
+<circle cx="196.5" cy="68.3" r="7.2"/>
+<circle cx="191.7" cy="56.5" r="7.2"/>
+<circle cx="203.5" cy="51.7" r="7.2"/>
+<circle cx="200.0" cy="60.0" r="4.5"/>
+<circle cx="293.3" cy="103.5" r="7.2"/>
+<circle cx="281.5" cy="108.3" r="7.2"/>
+<circle cx="276.7" cy="96.5" r="7.2"/>
+<circle cx="288.5" cy="91.7" r="7.2"/>
+<circle cx="285.0" cy="100.0" r="4.5"/>
+<circle cx="378.3" cy="63.5" r="7.2"/>
+<circle cx="366.5" cy="68.3" r="7.2"/>
+<circle cx="361.7" cy="56.5" r="7.2"/>
+<circle cx="373.5" cy="51.7" r="7.2"/>
+<circle cx="370.0" cy="60.0" r="4.5"/>
+<circle cx="463.3" cy="103.5" r="7.2"/>
+<circle cx="451.5" cy="108.3" r="7.2"/>
+<circle cx="446.7" cy="96.5" r="7.2"/>
+<circle cx="458.5" cy="91.7" r="7.2"/>
+<circle cx="455.0" cy="100.0" r="4.5"/>
+<circle cx="548.3" cy="63.5" r="7.2"/>
+<circle cx="536.5" cy="68.3" r="7.2"/>
+<circle cx="531.7" cy="56.5" r="7.2"/>
+<circle cx="543.5" cy="51.7" r="7.2"/>
+<circle cx="540.0" cy="60.0" r="4.5"/>
+<rect x="4" y="692" width="49" height="52"/>
+<rect x="53" y="692" width="49" height="52"/>
+<rect x="102" y="692" width="49" height="52"/>
+<rect x="151" y="692" width="49" height="52"/>
+<rect x="200" y="692" width="49" height="52"/>
+<rect x="249" y="692" width="49" height="52"/>
+<rect x="298" y="692" width="49" height="52"/>
+<rect x="347" y="692" width="49" height="52"/>
+<rect x="396" y="692" width="49" height="52"/>
+<rect x="445" y="692" width="49" height="52"/>
+<rect x="494" y="692" width="49" height="52"/>
+<rect x="543" y="692" width="49" height="52"/>
+<rect x="4" y="744" width="49" height="52"/>
+<rect x="53" y="744" width="49" height="52"/>
+<rect x="102" y="744" width="49" height="52"/>
+<rect x="151" y="744" width="49" height="52"/>
+<rect x="200" y="744" width="49" height="52"/>
+<rect x="249" y="744" width="49" height="52"/>
+<rect x="298" y="744" width="49" height="52"/>
+<rect x="347" y="744" width="49" height="52"/>
+<rect x="396" y="744" width="49" height="52"/>
+<rect x="445" y="744" width="49" height="52"/>
+<rect x="494" y="744" width="49" height="52"/>
+<rect x="543" y="744" width="49" height="52"/>
+<path d="M300.0,228.0 Q231.7,203.5 229.4,131.0 Q297.7,155.5 300.0,228.0 Z"/>
+<path fill="none" d="M294.4,220.2 L240.0,145.5"/>
+<path d="M300.0,228.0 Q322.1,149.4 403.3,141.0 Q381.2,219.6 300.0,228.0 Z"/>
+<path fill="none" d="M308.3,221.0 L387.8,154.1"/>
+<path fill="none" d="M300,232 C296,214 300,196 310,186"/>
+<ellipse cx="300" cy="420" rx="185" ry="175"/>
+<ellipse cx="300" cy="250" rx="16" ry="7"/>
+<path fill="none" d="M190,340 C210,300 250,282 290,280"/>
+<circle cx="140" cy="690" r="82"/>
+<circle cx="140" cy="690" r="68"/>
+<path fill="none" d="M148.0,690.0 L206.0,690.0"/>
+<path fill="none" d="M146.5,694.7 L193.4,728.8"/>
+<path fill="none" d="M142.5,697.6 L160.4,752.8"/>
+<path fill="none" d="M137.5,697.6 L119.6,752.8"/>
+<path fill="none" d="M133.5,694.7 L86.6,728.8"/>
+<path fill="none" d="M132.0,690.0 L74.0,690.0"/>
+<path fill="none" d="M133.5,685.3 L86.6,651.2"/>
+<path fill="none" d="M137.5,682.4 L119.6,627.2"/>
+<path fill="none" d="M142.5,682.4 L160.4,627.2"/>
+<path fill="none" d="M146.5,685.3 L193.4,651.2"/>
+<circle cx="140" cy="690" r="8"/>
+<path d="M468.0,596.0 Q483.8,557.2 525.8,556.5 Q509.9,595.3 468.0,596.0 Z"/>
+<path fill="none" d="M472.6,592.8 L517.1,562.4"/>
+<ellipse cx="470" cy="680" rx="82" ry="76"/>
+<ellipse cx="470" cy="608" rx="10" ry="5"/></g></svg>

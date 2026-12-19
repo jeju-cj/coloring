@@ -33,7 +33,7 @@ const E = (() => {
       pencil: noiseCanvas(256, 256, 2, 3, v => (v - 0.36) * 4.0),
       cpencil: noiseCanvas(256, 256, 2, 3, v => (v - 0.30) * 2.4),
       crayon: noiseCanvas(256, 256, 6, 4, v => v > 0.34 ? 1 : Math.pow(v / 0.34, 4)),
-      water: noiseCanvas(256, 256, 40, 4, v => 0.45 + 0.75 * v),
+      water: noiseCanvas(256, 256, 48, 5, v => 0.5 + 0.7 * v),
       paper: noiseCanvas(256, 256, 3, 3, v => 0.05 * v),
     };
     return G;
@@ -46,7 +46,7 @@ const E = (() => {
     cpencil: { name: '색연필', size: 10, op: 0.95, blend: 'multiply', grain: 'cpencil' },
     crayon: { name: '크레파스', size: 22, op: 1, blend: 'source-over', grain: 'crayon' },
     marker: { name: '마커', size: 18, op: 0.75, blend: 'multiply' },
-    water: { name: '수채화', size: 28, op: 0.5, blend: 'multiply', grain: 'water' },
+    water: { name: '수채화', size: 28, op: 0.72, blend: 'multiply', grain: 'water' },
     paint: { name: '물감 붓', size: 22, op: 1, blend: 'source-over' },
     eraser: { name: '지우개', size: 26, op: 1, blend: 'destination-out' },
   };
@@ -73,7 +73,7 @@ const E = (() => {
     if (tool === 'pencil') { x.strokeStyle = color; x.lineWidth = s; x.globalAlpha = 1; q(-0.5); q(0.5); }
     else if (tool === 'cpencil') { x.strokeStyle = color; for (const b of st.bundles) { x.globalAlpha = b.a; x.lineWidth = b.w; q(b.o + (rnd() - 0.5) * 0.6); } x.globalAlpha = 1; }
     else if (tool === 'marker' || tool === 'eraser') { x.strokeStyle = color; x.lineWidth = s; q(0); }
-    else if (tool === 'water') { x.strokeStyle = color; x.filter = 'blur(4px)'; x.lineWidth = s; q(0); x.lineWidth = s * 0.8; q((rnd() - 0.5) * 3); x.filter = 'none'; }
+    else if (tool === 'water') { x.strokeStyle = color; x.filter = 'blur(' + Math.max(1.5, s * 0.08).toFixed(1) + 'px)'; x.lineWidth = s; q(0); x.filter = 'none'; }
     else if (tool === 'paint') { for (const b of st.bundles) { x.strokeStyle = b.c; x.globalAlpha = b.a * (rnd() < 0.04 ? 0.3 : 1); x.lineWidth = b.w; q(b.o); } x.globalAlpha = 1; }
     else if (tool === 'crayon' && st.fill) { x.strokeStyle = color; x.lineWidth = s; q(0); }
     else if (tool === 'crayon') {
@@ -111,7 +111,7 @@ const E = (() => {
     const w = c.width, h = c.height, r = mk(w, h), x = r.getContext('2d');
     x.drawImage(c, 0, 0); x.globalCompositeOperation = 'destination-out'; x.filter = 'blur(5px)'; x.drawImage(c, 0, 0); x.drawImage(c, 0, 0); x.filter = 'none';
     x.globalCompositeOperation = 'source-in'; x.fillStyle = shade(color, -0.3); x.fillRect(0, 0, w, h);
-    const cx = c.getContext('2d'); cx.globalAlpha = 0.8; cx.drawImage(r, 0, 0); cx.globalAlpha = 1;
+    const cx = c.getContext('2d'); cx.save(); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 0.8; cx.drawImage(r, 0, 0); cx.restore();
   }
   // make a textured fill canvas of size w,h for page offset bx,by, masked by mask canvas (same size)
   function fillTexture(tool, color, mask, bx, by, s) {

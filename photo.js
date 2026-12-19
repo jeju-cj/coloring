@@ -18,37 +18,47 @@ const PHOTO = (() => {
   }
   const BASE = (document.currentScript && document.currentScript.src) || location.href;
   const VER = (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '1');
-  function runWorker(rgba, w, h, lv, onProg) {
-    return new Promise((res, rej) => {
-      let wk; try { wk = new Worker(new URL('lineart.js?v=' + VER, BASE)); } catch (e) { rej(e); return; }
-      wk.onmessage = ev => { const d = ev.data; if (d.type === 'prog') onProg(d.p); else { wk.terminate(); d.type === 'done' ? res(d.r) : rej(new Error(d.msg)); } };
-      wk.onerror = e => { wk.terminate(); rej(e); };
-      wk.postMessage({ rgba: rgba.buffer, w, h, lv, weights: new URL('teed.bin?v=' + VER, BASE).href }, [rgba.buffer]);
-    });
-  }
-  // 사진 → 물체 윤곽선. 사람이 그린 윤곽선으로 학습한 작은 모델(TEED)이 그림자·반사보다 물체 경계를 골라내요.
-  async function convert(img, level, outLong = 1600, onStep = () => {}, onProg = () => {}) {
-    const size = { 1: 480, 2: 560, 3: 640 }[level] || 560;
-    const iw = img.width, ih = img.height, sc = size / Math.max(iw, ih);
+  // 사진 → 물체 윤곽선. 사람이 그린 윤곽선으로 학습한 작은 모델(TEED)이 물체 경계를 찾고,
+  // 사진을 닫힌 칸들로 나눠서 칸과 칸의 경계를 선으로 그려요. 그래서 선이 끊기지 않아요.
+  // prepare()는 모델을 한 번만 돌리고, draw(t)는 자세함(t: 0~1)에 맞춰 선만 다시 그려요(빠름).
+  async function prepare(img, onProg = () => {}) {
+    const iw = img.width, ih = img.height, sc = 600 / Math.max(iw, ih);
     const w = Math.max(16, Math.round(iw * sc / 8) * 8), h = Math.max(16, Math.round(ih * sc / 8) * 8);
     const c = E.mk(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
     const rgba = new Uint8ClampedArray(x.getImageData(0, 0, w, h).data);
-    onStep(1); await tick();
-    const r = await runWorker(rgba, w, h, level, p => { onProg(p); if (p > .12) onStep(2); if (p > .9) onStep(3); });
-    onStep(3); await tick();
-    const os = outLong / Math.max(w, h), OW = Math.round(w * os), OH = Math.round(h * os);
+    const wk = new Worker(new URL('lineart.js?v=' + VER, BASE)); let seq = 0; const wait = new Map();
+    await new Promise((res, rej) => {
+      wk.onmessage = ev => { const d = ev.data;
+        if (d.type === 'prog') onProg(d.p); else if (d.type === 'model') res();
+        else if (d.type === 'lines') { const f = wait.get(d.id); if (f) { wait.delete(d.id); f[0](d.r); } }
+        else if (d.type === 'err') { rej(new Error(d.msg)); for (const f of wait.values()) f[1](new Error(d.msg)); wait.clear(); } };
+      wk.onerror = e => rej(e);
+      wk.postMessage({ cmd: 'model', rgba: rgba.buffer, w, h, weights: new URL('teed.bin?v=' + VER, BASE).href }, [rgba.buffer]);
+    });
+    return {
+      w, h,
+      async draw(t, outLong = 1600) {
+        const id = ++seq; const r = await new Promise((res, rej) => { wait.set(id, [res, rej]); wk.postMessage({ cmd: 'lines', id, t }); });
+        if (id !== seq) return null; // 더 새 요청이 있으면 버려요
+        return render(r, outLong);
+      },
+      close() { wk.terminate(); },
+    };
+  }
+  function render(r, outLong) {
+    const { w, h } = r, os = outLong / Math.max(w, h), OW = Math.round(w * os), OH = Math.round(h * os);
     const out = E.mk(OW, OH), o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, OW, OH);
     const lw = Math.max(3, outLong / 230);
     o.strokeStyle = '#2a2a2a'; o.lineWidth = lw; o.lineCap = 'round'; o.lineJoin = 'round';
+    o.beginPath();
     for (const ch of r.lines) {
       const closed = ch.length > 4 && Math.hypot(ch[0][0] - ch[ch.length - 1][0], ch[0][1] - ch[ch.length - 1][1]) < 1.5;
-      let p = simplify(ch, 0.8); if (closed && p.length > 3) p = p.slice(0, -1);
+      let p = simplify(ch, 1.3); if (closed && p.length > 3) p = p.slice(0, -1);
       p = chaikin(p, 2, closed);
-      o.beginPath(); o.moveTo(p[0][0] * os, p[0][1] * os); for (let i = 1; i < p.length; i++) o.lineTo(p[i][0] * os, p[i][1] * os); if (closed) o.closePath(); o.stroke();
+      o.moveTo(p[0][0] * os, p[0][1] * os); for (let i = 1; i < p.length; i++) o.lineTo(p[i][0] * os, p[i][1] * os); if (closed) o.closePath();
     }
-    for (const [x1, y1, x2, y2] of r.bridges) { o.beginPath(); o.moveTo((x1 + .5) * os, (y1 + .5) * os); o.lineTo((x2 + .5) * os, (y2 + .5) * os); o.stroke(); }
+    o.stroke();
     o.lineWidth = lw * 1.4; o.strokeRect(o.lineWidth / 2, o.lineWidth / 2, OW - o.lineWidth, OH - o.lineWidth);
-    onStep(4);
     return out;
   }
   // 사진 파일 열기: 회전 정보 반영, 큰 사진은 줄여서
@@ -56,5 +66,5 @@ const PHOTO = (() => {
     if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {} }
     return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
   }
-  return { convert, open };
+  return { prepare, open };
 })();
