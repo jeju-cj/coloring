@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.8.2'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.8.3'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -426,7 +426,7 @@ $('bSave').addEventListener('click', async () => {
   MODE.base = { date: `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`, seal: await sealImg() };
   $('mTitle').value = S.rec.name || ''; MODE.opts = modeOpts(); syncOpt();
   const th = MODE.art, tc = E.mk(124, Math.round(124 * th.height / th.width)); tc.getContext('2d').drawImage(th, 0, 0, tc.width, tc.height); const artThumb = tc.toDataURL('image/jpeg', .8);
-  $('mRow').innerHTML = SAVEFX.MODES.map(m => `<button data-m="${m.id}" aria-pressed="false"><img src="${m.id === 'shot' ? artThumb : SAVEFX.thumb(m.id)}" alt="">${m.name}</button>`).join('');
+  $('mRow').innerHTML = SAVEFX.MODES.map(m => `<button data-m="${m.id}" aria-pressed="false"${m.season ? ' class="season"' : ''}><span class="mt"><img src="${m.id === 'shot' ? artThumb : SAVEFX.thumb(m.id)}" alt="">${m.season ? `<i>${m.season}</i>` : ''}</span>${m.name}</button>`).join('');
   if (!SAVEFX.MODES.some(m => m.id === MODE.cur)) MODE.cur = 'shot';
   $('mPrev').removeAttribute('src'); $('modeSheet').hidden = false; showMode(MODE.cur);
 });
