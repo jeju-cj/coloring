@@ -334,6 +334,18 @@ function edgeMap(rgba, w, h, prog) {
   const x = new Float32Array(3 * N); for (let i = 0; i < N; i++) { x[i] = B[i] - 103.939; x[N + i] = G[i] - 116.779; x[2 * N + i] = R[i] - 123.68; }
   const e = teed(x, h, w, p => prog(.1 + p * .85)); return { e, R, G, B };
 }
+// AI가 그려 준 선 그림을 칠하기 좋게: 굵기 고르게, 끊긴 곳 잇기, 작은 점 지우기
+function cleanArt(rgba, w, h) {
+  const N = w * h, d = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const a = rgba[i * 4 + 3] / 255, g = (rgba[i * 4] * .3 + rgba[i * 4 + 1] * .59 + rgba[i * 4 + 2] * .11) / 255; d[i] = 1 - (g * a + (1 - a)); }
+  const sc = Math.max(w, h) / 800;
+  const m = hysteresis(d, w, h, .55, .35); thin(m, w, h);
+  { const { chains, deg } = trace(m, w, h); for (const c of chains) { const loop = c[0] === c[c.length - 1]; if ((loop || (deg[c[0]] <= 1 && deg[c[c.length - 1]] <= 1)) && c.length < 10 * sc) for (const i of c) m[i] = 0; } }
+  for (let k = 0; k < 2; k++) { if (!link(m, w, h, Math.round(9 * sc))) break; thin(m, w, h); }
+  dropSpurs(m, w, h, Math.round(5 * sc));
+  return { lines: polylines(m, w, h), w, h };
+}
+self.LINEART.cleanArt = cleanArt;
 self.LINEART.edgeMap = edgeMap; self.LINEART.linesAt = linesAt; self.LINEART.watershed = watershed;
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   let ready = null, E0 = null;
@@ -343,6 +355,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         if (!ready) ready = fetch(d.weights).then(r => { if (!r.ok) throw new Error('weights'); return r.arrayBuffer(); }).then(b => self.LINEART.setWeights(b));
         await ready; { const m = edgeMap(new Uint8ClampedArray(d.rgba), d.w, d.h, p => self.postMessage({ type: 'prog', p })); E0 = { W: watershed(m.e, d.w, d.h, m), w: d.w, h: d.h }; }
         self.postMessage({ type: 'model' });
+      } else if (d.cmd === 'clean') { self.postMessage({ type: 'clean', r: cleanArt(new Uint8ClampedArray(d.rgba), d.w, d.h) });
       } else if (d.cmd === 'lines') { self.postMessage({ type: 'lines', id: d.id, r: linesAt(E0.W, E0.w, E0.h, d.t) }); }
     } catch (err) { ready = null; self.postMessage({ type: 'err', msg: String(err && err.message || err) }); } };
 }

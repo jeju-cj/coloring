@@ -7,7 +7,7 @@ const STAMP = (() => {
   const SHAPES = [['sqz', '정사각 주문'], ['sqb', '정사각 백문'], ['ciz', '원형 주문'], ['cib', '원형 백문'], ['oval', '타원'], ['rnd', '둥근 사각'], ['vert', '세로형'], ['gourd', '조롱박']];
   const SERIF = '"Noto Serif KR", serif', BRUSH = '"Nanum Brush Script", cursive', SANS = 'Pretendard, "Noto Sans KR", sans-serif';
   // ---------- 내 설정 ----------
-  let ME = { name: '', kind: 'seal', script: 'ko', hanja: '', shape: 'sqz', sign: null };
+  let ME = { name: '', kind: 'seal', script: 'ko', hanja: '', shape: 'sqz', sign: null, gemini: '' };
   try { Object.assign(ME, JSON.parse(localStorage.getItem('jc-me') || '{}')); } catch (e) {}
   const saveMe = () => { try { localStorage.setItem('jc-me', JSON.stringify(ME)); } catch (e) {} };
   const sealText = (m = ME) => ((m.script === 'hanja' && m.hanja.trim()) ? m.hanja : m.name).replace(/\s+/g, '').slice(0, 4);
@@ -183,7 +183,7 @@ const STAMP = (() => {
   let draft = null, padDirty = false;
   function openMe() {
     draft = { ...ME }; padDirty = false; $('meSheet').hidden = false;
-    $('meName').value = draft.name; $('meHanja').value = draft.hanja; syncMe();
+    $('meName').value = draft.name; $('meHanja').value = draft.hanja; $('meKey').value = draft.gemini || ''; $('meKey').type = 'password'; $('meKeyShow').textContent = '보기'; syncMe();
     const pad = $('mePad'), x = pad.getContext('2d'); x.clearRect(0, 0, pad.width, pad.height);
     if (draft.sign) { const i = new Image(); i.onload = () => { x.drawImage(i, 0, 0, pad.width, pad.height); }; i.src = draft.sign; }
   }
@@ -199,6 +199,8 @@ const STAMP = (() => {
   }
   function initMe() {
     $('meName').addEventListener('input', e => { draft.name = e.target.value.slice(0, 8); clearTimeout(initMe.t); initMe.t = setTimeout(syncMe, 250); });
+    $('meKey').addEventListener('input', e => { draft.gemini = e.target.value.trim(); });
+    $('meKeyShow').onclick = () => { const k = $('meKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('meKeyShow').textContent = k.type === 'password' ? '보기' : '숨기기'; };
     $('meHanja').addEventListener('input', e => { draft.hanja = e.target.value.slice(0, 4); clearTimeout(initMe.t); initMe.t = setTimeout(syncMe, 250); });
     $('meKind').onclick = e => { const b = e.target.closest('button'); if (b) { draft.kind = b.dataset.v; syncMe(); } };
     $('meScript').onclick = e => { const b = e.target.closest('button'); if (b) { draft.script = b.dataset.v; syncMe(); } };
@@ -221,5 +223,5 @@ const STAMP = (() => {
     ov().querySelector('[data-a=ok]').onclick = commit; ov().querySelector('[data-a=no]').onclick = cancel;
   }
   initMe();
-  return { setOn, get on() { return on; }, place, commit, cancel, openMe, seal, dates, EMO };
+  return { me: () => ME, setOn, get on() { return on; }, place, commit, cancel, openMe, seal, dates, EMO };
 })();

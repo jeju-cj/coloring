@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.5.2'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.6.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -356,7 +356,7 @@ $('pClose').addEventListener('click', closePhoto); $('pCancel').addEventListener
 $('pFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try { pImg = await PHOTO.open(f); } catch (err) { $('pMsg').textContent = /hei[cf]/i.test(f.type + f.name) ? '이 사진 형식(HEIC)은 열 수 없어요. 카메라 설정에서 JPG로 바꾸거나, 사진을 캡처해서 골라 주세요.' : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
-  $('pBody').hidden = false; $('pClose').hidden = true; runPhoto();
+  $('pBody').hidden = false; $('pClose').hidden = true; pAiLine = null; pTraceLine = null; pLine = null; setPMode('trace'); runPhoto();
 });
 async function runPhoto() {
   if (!pImg) return; const my = ++pRun; if (pSess) { pSess.close(); pSess = null; }
@@ -369,11 +369,35 @@ async function runPhoto() {
 let pBusy = false, pAgain = false;
 async function redrawPhoto() {
   if (!pSess) return; if (pBusy) { pAgain = true; return; } pBusy = true;
-  try { do { pAgain = false; const c = await pSess.draw(+$('pDet').value / 100); if (c) { pLine = c; const pv = $('pPrev'); pv.width = c.width / 2; pv.height = c.height / 2; pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height); } } while (pAgain && pSess); }
+  try { do { pAgain = false; const c = await pSess.draw(+$('pDet').value / 100); if (c) { pTraceLine = c; if (pMode !== 'trace') continue; pLine = c; const pv = $('pPrev'); pv.width = c.width / 2; pv.height = c.height / 2; pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height); } } while (pAgain && pSess); }
   catch (e) { $('pMsg').textContent = '선을 그리지 못했어요. 사진을 다시 골라 주세요.'; }
-  pBusy = false; if (pLine) { $('pMsg').textContent = '막대를 왼쪽으로 밀면 큰 윤곽만, 오른쪽으로 밀면 더 자세해져요.'; $('pGo').disabled = false; }
+  pBusy = false; if (pLine && pMode === 'trace') { $('pMsg').textContent = '막대를 왼쪽으로 밀면 큰 윤곽만, 오른쪽으로 밀면 더 자세해져요.'; $('pGo').disabled = false; }
 }
 $('pDet').addEventListener('input', redrawPhoto);
+let pMode = 'trace', pAiLv = 2, pAiLine = null, pTraceLine = null;
+function setPMode(m) { pMode = m; [...$('pMode').children].forEach(b => b.classList.toggle('sel', b.dataset.m === m)); $('pAi').hidden = m !== 'ai'; $('pTrace').hidden = m !== 'trace';
+  const show = c => { const pv = $('pPrev'); if (!c) { pv.width = 1; pv.height = 1; return; } pv.width = c.width / 2; pv.height = c.height / 2; pv.getContext('2d').drawImage(c, 0, 0, pv.width, pv.height); };
+  if (m === 'ai') { if (pLine && pLine !== pAiLine) pTraceLine = pLine; pLine = pAiLine; show(pAiLine); $('pGo').disabled = !pAiLine; $('pMsg').textContent = pAiLine ? '마음에 들면 아래 버튼을 눌러요.' : (typeof STAMP !== 'undefined' && STAMP.me().gemini ? '단계를 고르고 일러스트로 바꾸기를 눌러요.' : '먼저 내 설정에 Gemini API 키를 넣어 주세요.'); }
+  else { pLine = pTraceLine || pLine; show(pLine); $('pGo').disabled = !pLine; $('pMsg').textContent = pLine ? '막대를 왼쪽으로 밀면 큰 윤곽만, 오른쪽으로 밀면 더 자세해져요.' : ''; } }
+$('pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPMode(b.dataset.m); });
+$('pAiLv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pAiLv = +b.dataset.l; [...$('pAiLv').children].forEach(x => x.classList.toggle('sel', x === b)); });
+let pAiBusy = false;
+$('pAiGo').addEventListener('click', async () => {
+  if (!pImg || pAiBusy) return; const key = typeof STAMP !== 'undefined' ? STAMP.me().gemini : '';
+  if (!key) { $('pMsg').textContent = '먼저 내 설정에 Gemini API 키를 넣어 주세요.'; STAMP.openMe(); return; }
+  pAiBusy = true; $('pAiGo').disabled = true; $('pGo').disabled = true; const my = pRun;
+  try {
+    const r = await PHOTO.illustrate(pImg, { key, level: pAiLv, onStep: s => { $('pMsg').textContent = s === 'send' ? 'Gemini가 일러스트로 그리는 중… (10~30초)' : '칠할 칸이 닫히게 선을 정리하는 중…'; } });
+    if (my !== pRun) return; pAiLine = r.draw(1600); if (pMode === 'ai') setPMode('ai');
+  } catch (e) {
+    const st = e.status, msg = String(e.message || '');
+    $('pMsg').textContent = st === 'nokey' ? '먼저 내 설정에 Gemini API 키를 넣어 주세요.'
+      : (st === 400 && /key|API_KEY/i.test(msg)) || st === 401 || st === 403 ? 'API 키가 맞지 않거나 이 키로는 그림 AI를 쓸 수 없어요. 내 설정에서 키를 확인해 주세요.'
+      : st === 429 ? 'Gemini 사용 한도에 걸렸어요. 잠시 뒤에 다시 하거나, Google AI Studio에서 결제 설정을 확인해 주세요.'
+      : st === 'noimage' ? 'Gemini가 그림을 보내지 않았어요. 다시 눌러 보거나 다른 사진으로 해 주세요.'
+      : !navigator.onLine ? '인터넷 연결이 필요해요.' : `일러스트로 바꾸지 못했어요. (${msg.slice(0, 80)})`;
+  } finally { pAiBusy = false; $('pAiGo').disabled = false; }
+});
 $('pGo').addEventListener('click', async () => {
   if (!pLine) return; const line = await blobOf(pLine); closePhoto(); pLine = null;
   const n = (await DB.all() || []).filter(w => w.kind === 'photo').length + 1;
