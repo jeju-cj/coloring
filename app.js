@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.6.1'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.6.2'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -333,17 +333,41 @@ async function saveNow() {
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 
 /* 이미지로 저장 */
-$('bSave').addEventListener('click', async () => {
-  if (!S) return; if ((typeof STAMP !== 'undefined')) STAMP.commit(); const c = await composite(), blob = await blobOf(c), name = `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
-  saveNow();
-  if (window.JejuApp && window.JejuApp.saveImage) { try { window.JejuApp.saveImage(c.toDataURL('image/png'), name); return; } catch (e) {} }
+// 저장 진행 표시: 누르자마자 원형 게이지가 뜨고, 끝날 때까지 다시 못 눌러요
+const SAVING = (() => {
+  const el = $('saving'), arc = el.querySelector('.arc'), pct = el.querySelector('.pct'), lab = el.querySelector('.lab'), C = 2 * Math.PI * 52;
+  let shown = 0, target = 0, raf = 0;
+  const paint = () => { arc.style.strokeDashoffset = C * (1 - shown / 100); pct.textContent = Math.round(shown) + '%'; };
+  const tick = () => { shown += (target - shown) * 0.25 + (target > shown ? 0.4 : 0); if (shown > target) shown = target; paint(); raf = shown < target ? requestAnimationFrame(tick) : 0; };
+  return {
+    busy: false,
+    start(t = '저장하는 중') { this.busy = true; shown = 0; target = 0; arc.style.strokeDasharray = C; paint(); lab.textContent = t; el.classList.remove('done'); el.hidden = false; },
+    set(v) { target = Math.max(target, v); if (!raf) raf = requestAnimationFrame(tick); },
+    frame: () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))),
+    async done(t = '저장됐어요') { this.set(100); await new Promise(r => setTimeout(r, 260)); shown = 100; paint(); el.classList.add('done'); lab.textContent = t; await new Promise(r => setTimeout(r, 900)); el.hidden = true; this.busy = false; },
+    fail(t = '저장하지 못했어요') { el.hidden = true; this.busy = false; toast(t); },
+  };
+})();
+const readURL = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(blob); });
+async function saveImage(c, name) { // c: 저장할 캔버스. 진행 게이지는 이미 떠 있어요
+  SAVING.set(55); await SAVING.frame();
+  const blob = await blobOf(c); SAVING.set(75); await SAVING.frame();
+  if (window.JejuApp && window.JejuApp.saveImage) { try { const url = await readURL(blob); SAVING.set(88); await SAVING.frame(); window.JejuApp.saveImage(url, name); await SAVING.done('사진첩에 저장됐어요'); return; } catch (e) {} }
   if (window.claude && window.claude.use) {
     try { const dl = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 4000))]);
-      if (dl) { await dl.save({ filename: name, data: blob }); toast('그림을 저장했어요'); return; } } catch (e) {}
-    showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); return;
+      if (dl) { SAVING.set(88); await dl.save({ filename: name, data: blob }); await SAVING.done(); return; } } catch (e) {}
+    SAVING.fail(''); showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); return;
   }
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('다운로드 폴더에 저장했어요'); }
-  catch (e) { showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); await SAVING.done('다운로드 폴더에 저장됐어요'); }
+  catch (e) { SAVING.fail(''); showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); }
+}
+$('bSave').addEventListener('click', async () => {
+  if (!S || SAVING.busy) return; SAVING.start(); SAVING.set(15); await SAVING.frame();
+  try {
+    if ((typeof STAMP !== 'undefined')) STAMP.commit(); saveNow();
+    const c = await composite(); SAVING.set(40);
+    await saveImage(c, `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`);
+  } catch (e) { SAVING.fail(); }
 });
 function showSave(c, msg) { $('saveMsg').textContent = msg; $('saveImg').src = c.toDataURL('image/png'); $('saveSheet').hidden = false; }
 $('saveClose').addEventListener('click', () => { $('saveSheet').hidden = true; });

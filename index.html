@@ -141,6 +141,19 @@ h2{font-size:19px;margin:26px 0 10px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 #saveImg{width:100%;border-radius:10px;margin:8px 0}
+#saving{position:fixed;inset:0;z-index:40;background:rgba(20,24,36,.35);display:flex;align-items:center;justify-content:center;touch-action:none}
+#saving[hidden]{display:none}
+#saving .box{background:#fff;border-radius:22px;padding:22px 30px 18px;text-align:center;position:relative;min-width:180px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+#saving svg{width:120px;height:120px;transform:rotate(-90deg)}
+#saving circle{fill:none;stroke-width:9}
+#saving .bg{stroke:#e8e6e1}
+#saving .arc{stroke:var(--navy);stroke-linecap:round}
+#saving .ok{fill:none;stroke:#fff;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:rotate(90deg);transform-origin:60px 60px}
+#saving .pct{position:absolute;left:0;right:0;top:68px;font-size:24px;color:var(--navy)}
+#saving .lab{margin:8px 0 0;font-size:15px;color:#333}
+#saving.done .arc{stroke:#2e9d5b;fill:#2e9d5b}
+#saving.done .ok{opacity:1}
+#saving.done .pct{opacity:0}
 @media (min-width:760px){#editor{flex-direction:row;flex-wrap:wrap}.top{width:100%}#stage{height:calc(100% - 56px)}.panel{width:360px;height:calc(100% - 56px);overflow:auto;border-radius:18px 0 0 0}.tin{flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -213,6 +226,7 @@ h2{font-size:19px;margin:26px 0 10px}
   <button class="btn ghost" id="pClose">닫기</button>
 </div></div>
 
+<div id="saving" hidden><div class="box"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="arc"/><path class="ok" d="M40 61l14 14 27-29"/></svg><b class="pct">0%</b><p class="lab">저장하는 중</p></div></div>
 <div class="sheet" id="saveSheet" hidden><div>
   <h3>이미지로 저장</h3>
   <p id="saveMsg">그림을 길게 누르면 사진첩에 저장할 수 있어요.</p>
@@ -239,11 +253,11 @@ h2{font-size:19px;margin:26px 0 10px}
 </div></div>
 
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.6.1"></script>
-<script src="dojan.js?v=1.6.1"></script>
-<script src="engine.js?v=1.6.1"></script>
-<script src="photo.js?v=1.6.1"></script>
-<script src="app.js?v=1.6.1"></script>
-<script src="stamp.js?v=1.6.1"></script>
+<script src="catalog.js?v=1.6.2"></script>
+<script src="dojan.js?v=1.6.2"></script>
+<script src="engine.js?v=1.6.2"></script>
+<script src="photo.js?v=1.6.2"></script>
+<script src="app.js?v=1.6.2"></script>
+<script src="stamp.js?v=1.6.2"></script>
 </body>
 </html>
