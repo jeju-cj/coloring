@@ -26,3 +26,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 글꼴 (낙관·날짜 스탬프)
+- fonts/seal: Noto Serif KR (Black) — Copyright 2017 Adobe (http://www.adobe.com/), SIL Open Font License 1.1, @fontsource/noto-serif-kr 에서 가져옴
+- fonts/brush: Nanum Brush Script — Copyright (c) 2010 NAVER Corporation, SIL Open Font License 1.1, @fontsource/nanum-brush-script 에서 가져옴
+- 라이선스 전문: https://openfontlicense.org

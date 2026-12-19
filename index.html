@@ -10,6 +10,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="fonts/seal.css">
+<link rel="stylesheet" href="fonts/brush.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff7ec,#14181f);--card:light-dark(#ffffff,#1e2430);--ink:light-dark(#1f2a44,#eef1f6);--sub:light-dark(#6b7280,#a7b0bf);--line:light-dark(#efdcc4,#2c3442);--acc:#ff8a1f;--navy:#1f2a44}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -69,11 +71,37 @@ h2{font-size:19px;margin:26px 0 10px}
 #szBig{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;display:none;z-index:3;border:2px solid rgba(30,30,34,.65);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .szp{flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:light-dark(#fff,#1d232c);border:1px solid var(--line,#ddd)}
 .szp i{display:block;border-radius:50%}
+#stampOv{position:absolute;left:0;top:0;z-index:4;border:2px dashed var(--acc);border-radius:6px;touch-action:none}
+#stampOv img{width:100%;height:100%;display:block;pointer-events:none}
+#stampOv .hd{position:absolute;right:-11px;bottom:-11px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--acc);pointer-events:none}
+#stampOv .sbar{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-8px);display:flex;gap:6px;white-space:nowrap}
+#stampOv.below .sbar{bottom:auto;top:100%;transform:translate(-50%,14px)}
+#stampOv .sbtn{min-height:36px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#stampOv .sbtn.ok{background:var(--acc);color:#fff}
+#stampBox .seg{margin:6px 0 8px}
+.strow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;min-height:70px;align-items:center}
+.strow::-webkit-scrollbar{display:none}
+.st{flex:none;width:64px;height:64px;border-radius:14px;background:light-dark(#faf6f0,#262d39);display:grid;place-items:center;border:2px solid transparent;padding:6px}
+.st img{max-width:100%;max-height:100%;display:block}
+.st.sel{border-color:var(--acc)}
+.st.txt{width:auto;padding:0 14px;font-size:13px;color:var(--sub);border:1.5px dashed var(--line)}
+.sthint{font-size:12px;color:var(--sub);margin:4px 2px 0}
+.tool.stamp .ic{display:block}
+.fl{display:block;font-size:13px;color:var(--sub);margin:12px 0 0}
+.fl input{display:block;width:100%;margin-top:6px;font:inherit;font-size:18px;color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--line);padding:6px 2px;outline:none}
+.fl input:focus{border-color:var(--acc)}
+.shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.shp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:14px;background:light-dark(#faf6f0,#262d39);font-size:11px;color:var(--sub);border:2px solid transparent}
+.shp img{height:58px;max-width:100%}
+.shp.sel{border-color:var(--acc);color:var(--ink);font-weight:700}
+#mePad{display:block;width:100%;aspect-ratio:600/260;margin-top:6px;border:2px dashed var(--line);border-radius:14px;background:#fffdf9;touch-action:none}
+.btn.sm{min-height:40px;margin-top:8px;font-size:14px}
+.mi.me .mp{background:light-dark(#fff1e2,#2a2f38)}
 #wrap{position:absolute;left:0;top:0;transform-origin:0 0}
 #view{display:block;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);border-radius:6px}
 .panel{background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 10px rgba(0,0,0,.08);padding:8px 0 max(8px,env(safe-area-inset-bottom))}
 .tools{display:flex;gap:2px;overflow-x:auto;padding:0 8px;scrollbar-width:none}
-.tool{flex:1 0 54px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px 2px;border-radius:12px;font-size:12px;color:var(--sub)}
+.tool{flex:1 0 44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px 2px;border-radius:12px;font-size:12px;color:var(--sub)}
 .tool svg{width:38px;height:38px}
 .tool.sel{background:light-dark(#fff1e2,#2b2419);color:var(--ink);font-weight:700}
 .opts{display:flex;align-items:center;gap:10px;padding:6px 14px 2px}
@@ -144,7 +172,7 @@ h2{font-size:19px;margin:26px 0 10px}
     <button class="ib" id="bFit" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="bSave" aria-label="이미지로 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
   </div>
-  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div></div>
+  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div><div id="stampOv" hidden><img alt=""><i class="hd"></i><div class="sbar"><button class="sbtn" data-a="no">취소</button><button class="sbtn ok" data-a="ok">찍기</button></div></div></div>
   <div class="panel" id="panel">
     <button class="hide" id="bHide" aria-expanded="true"><i></i><span id="hideTxt">도구 숨기기</span></button>
     <div class="pbody">
@@ -152,6 +180,11 @@ h2{font-size:19px;margin:26px 0 10px}
     <div class="opts">
       <div class="sz"><label for="size">굵기</label><input type="range" id="size" min="0.5" max="2.2" step="0.05" value="1"><span class="szp" id="szp" aria-hidden="true"><i></i></span></div>
       <button class="sw" id="bClip" aria-pressed="true"><i></i>칸 안에만</button>
+    </div>
+    <div id="stampBox" hidden>
+      <div class="seg" id="stTabs"><button data-t="seal" class="sel">낙관</button><button data-t="date">날짜</button><button data-t="emo">이모티콘</button></div>
+      <div class="strow" id="stRow"></div>
+      <p class="sthint" id="stHint">찍을 것을 고른 다음 그림 위를 눌러요.</p>
     </div>
     <div class="tin" id="tin" role="listbox" aria-label="색연필 48색"></div>
     <div class="cname" id="cname"></div>
@@ -180,11 +213,26 @@ h2{font-size:19px;margin:26px 0 10px}
   <button class="btn ghost" id="saveClose">닫기</button>
 </div></div>
 
+<div class="sheet" id="meSheet" hidden><div>
+  <h3>내 설정</h3>
+  <p>그림에 찍을 낙관을 미리 정해 둬요. 이 폰에만 저장돼요.</p>
+  <label class="fl">작가 이름<input id="meName" maxlength="8" placeholder="예: 귤" autocomplete="off"></label>
+  <div class="fl">낙관 종류<div class="seg" id="meKind"><button data-v="seal">도장</button><button data-v="sign">서명</button></div></div>
+  <div id="meSealPart">
+    <div class="fl">도장 글자<div class="seg" id="meScript"><button data-v="ko">한글 (이름)</button><button data-v="hanja">한자</button></div></div>
+    <label class="fl" id="meHanjaRow" hidden>한자로 쓸 글자 (4자까지)<input id="meHanja" maxlength="4" placeholder="예: 橘" autocomplete="off"></label>
+    <div class="fl">모양<div class="shapes" id="meShapes"></div></div>
+  </div>
+  <div id="meSignPart" hidden><div class="fl">서명 (손가락으로 써요)<canvas id="mePad" width="600" height="260"></canvas><button class="btn ghost sm" id="mePadClear">지우고 다시 쓰기</button></div></div>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" id="meCancel">닫기</button><button class="btn" id="meSave">저장</button></div>
+</div></div>
+
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.4.0"></script>
-<script src="dojan.js?v=1.4.0"></script>
-<script src="engine.js?v=1.4.0"></script>
-<script src="photo.js?v=1.4.0"></script>
-<script src="app.js?v=1.4.0"></script>
+<script src="catalog.js?v=1.5.0"></script>
+<script src="dojan.js?v=1.5.0"></script>
+<script src="engine.js?v=1.5.0"></script>
+<script src="photo.js?v=1.5.0"></script>
+<script src="app.js?v=1.5.0"></script>
+<script src="stamp.js?v=1.5.0"></script>
 </body>
 </html>

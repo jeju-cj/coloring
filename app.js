@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.4.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.5.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -50,6 +50,7 @@ async function renderHome() {
   $('menu').innerHTML = CATALOG.map(c => `<button class="mi" data-cat="${c.id}"><span class="mp"><img src="${DOJAN_URL[c.cover || c.items[0].id]}" alt="" loading="lazy"></span><span><b>${esc(c.name)}</b><small>${esc(c.desc || '')} · 도안 ${c.items.length}장</small></span></button>`).join('') +
     `<button class="mi ph" id="tPhoto"><span class="mp">${camIcon}</span><span><b>내 사진으로 만들기</b><small>사진을 색칠 도안으로 바꿔요</small></span></button>` +
     `<button class="mi sk" id="tBlank"><span class="mp">${skIcon}</span><span><b>빈 스케치북</b><small>도안 없이 마음대로 그려요</small></span></button>` +
+    `<button class="mi me" id="tMe"><span class="mp"><svg viewBox="0 0 48 48" width="40" height="40"><rect x="12" y="12" width="24" height="24" rx="3" fill="#fff" stroke="#c8312b" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="15" font-weight="900" fill="#c8312b">印</text></svg></span><span><b>내 설정</b><small>작가 이름과 낙관(도장·서명)</small></span></button>` +
     `<button class="mi go" id="tWorks"><span class="mp">${list[0] && list[0].thumb ? `<img src="${list[0].thumb}" alt="">` : '<svg viewBox="0 0 24 24" width="34" height="34" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'}</span><span><b>이어하기</b><small>${list.length ? `그리다 만 그림 ${list.length}장` : '아직 그리다 만 그림이 없어요'}</small></span></button>`;
 }
 $('home').addEventListener('click', e => {
@@ -57,6 +58,7 @@ $('home').addEventListener('click', e => {
   if (t.id === 'tPhoto') return openPhoto();
   if (t.id === 'tWorks') return openWorks();
   if (t.id === 'tBlank') return openBlank();
+  if (t.id === 'tMe') return STAMP.openMe();
   if (t.dataset.cat) return openCat(t.dataset.cat);
 });
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', goHome));
@@ -123,14 +125,16 @@ function toolIcon(t, c, rot = 35) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 21) rotate(${rot})" stroke-width="1.3">${body}</g></svg>`;
 }
 function renderTools() {
-  $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('');
+  const st = (typeof STAMP !== 'undefined') && STAMP.on;
+  $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool && !st ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool && !st}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('') +
+    `<button class="tool stamp${st ? ' sel' : ''}" id="bStamp" aria-pressed="${!!st}"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="14" y="5" width="12" height="15" rx="5" fill="#8a5a3c" stroke="#2a2a2a" stroke-width="1.3"/><rect x="8" y="20" width="24" height="7" rx="2" fill="#d9b48a" stroke="#2a2a2a" stroke-width="1.3"/><rect x="10" y="27" width="20" height="6" fill="#c8312b" stroke="#2a2a2a" stroke-width="1.3"/></svg><span>스탬프</span></button>`;
 }
 function renderTin() {
   $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
   $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
-$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; if (b.id === 'bStamp') { STAMP.setOn(!STAMP.on); return; } if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
 /* 굵기 보기: 슬라이더 옆 동그라미, 움직이는 동안 화면 가운데 실제 크기, 칠하는 동안 손가락 위치에 붓 크기 */
 function brushPx() { return S ? E.TOOLS[tool].size * sizeMul * S.unit * T.s : 10 * sizeMul; }
 function tint() { return tool === 'eraser' ? '#ffffff' : color; }
@@ -181,12 +185,12 @@ async function openEditor(w) {
   draw([0, 0, W, H]); fit(); updUndo();
 }
 let paperPat = null;
-async function closeEditor() { await saveNow(); S = null; if (backTo === 'catView' && curCat) { show('catView'); requestAnimationFrame(() => { goSlide(carIdx, false); carFx(); }); } else if (backTo === 'worksView') openWorks(); else goHome(); if (pendingReload) location.reload(); }
+async function closeEditor() { if ((typeof STAMP !== 'undefined')) { STAMP.commit(); STAMP.setOn(false); } await saveNow(); S = null; if (backTo === 'catView' && curCat) { show('catView'); requestAnimationFrame(() => { goSlide(carIdx, false); carFx(); }); } else if (backTo === 'worksView') openWorks(); else goHome(); if (pendingReload) location.reload(); }
 $('bBack').addEventListener('click', closeEditor);
 
 /* view transform */
 let T = { x: 0, y: 0, s: 1, fit: 1 };
-function applyT() { wrap.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.s})`; if (typeof updSize === 'function') updSize(); }
+function applyT() { wrap.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.s})`; if (typeof updSize === 'function') updSize(); if ((typeof STAMP !== 'undefined')) STAMP.place(); }
 function fit() { if (!S) return; const r = stage.getBoundingClientRect(); const s = Math.min(r.width / S.W, r.height / S.H) * 0.95; T = { s, fit: s, x: (r.width - S.W * s) / 2, y: (r.height - S.H * s) / 2 }; applyT(); }
 $('bFit').addEventListener('click', fit);
 addEventListener('resize', () => { if (S) fit(); });
@@ -330,7 +334,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 
 /* 이미지로 저장 */
 $('bSave').addEventListener('click', async () => {
-  if (!S) return; const c = await composite(), blob = await blobOf(c), name = `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
+  if (!S) return; if ((typeof STAMP !== 'undefined')) STAMP.commit(); const c = await composite(), blob = await blobOf(c), name = `컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
   saveNow();
   if (window.JejuApp && window.JejuApp.saveImage) { try { window.JejuApp.saveImage(c.toDataURL('image/png'), name); return; } catch (e) {} }
   if (window.claude && window.claude.use) {
@@ -391,7 +395,9 @@ if ('serviceWorker' in navigator && !(window.claude)) {
 show('home'); renderHome(); renderTools(); renderTin(); syncPanel();
 $('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
 // 안드로이드 앱(APK)에서 뒤로 가기·저장
-window.__appBack = () => { if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
+window.__appBack = () => { if (!$('meSheet').hidden) { $('meSheet').hidden = true; return true; } if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } if ($('home').hidden) { goHome(); return true; } return false; };
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
+// 스탬프(stamp.js)에서 쓰는 것들
+window.APPX = { get S() { return S; }, get T() { return T; }, stage, toDoc, clampR, pushUndo, draw, changed, toast, renderTools, applyT };
 }
