@@ -71,10 +71,16 @@ h2{font-size:19px;margin:26px 0 10px}
 #szBig{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;display:none;z-index:3;border:2px solid rgba(30,30,34,.65);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 .szp{flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:light-dark(#fff,#1d232c);border:1px solid var(--line,#ddd)}
 .szp i{display:block;border-radius:50%}
-#stampOv{position:absolute;left:0;top:0;z-index:4;border:2px dashed var(--acc);border-radius:6px;touch-action:none}
+#stampOv{position:absolute;left:0;top:0;z-index:4;touch-action:none;pointer-events:none}
+#stampOv .sbar{pointer-events:auto}
+#stampOv .bx{position:absolute;left:50%;top:50%;border:2px dashed var(--acc);border-radius:6px}
+#stampOv .rot{position:absolute;left:50%;top:-44px;width:26px;height:26px;margin-left:-13px;margin-top:-13px;border-radius:50%;background:#fff;border:3px solid var(--acc);pointer-events:none;box-sizing:border-box}
+#stampOv .rot::before{content:'';position:absolute;left:50%;top:22px;width:2px;height:21px;margin-left:-1px;background:var(--acc)}
+#stampOv .rot::after{content:'';position:absolute;left:4px;top:4px;width:12px;height:12px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%}
 #stampOv img{width:100%;height:100%;display:block;pointer-events:none}
 #stampOv .hd{position:absolute;right:-11px;bottom:-11px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--acc);pointer-events:none}
 #stampOv .sbar{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-8px);display:flex;gap:6px;white-space:nowrap}
+#stampOv .sbar{bottom:calc(100% + 40px)}
 #stampOv.below .sbar{bottom:auto;top:100%;transform:translate(-50%,14px)}
 #stampOv .sbtn{min-height:36px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 #stampOv .sbtn.ok{background:var(--acc);color:#fff}
@@ -186,7 +192,7 @@ h2{font-size:19px;margin:26px 0 10px}
     <button class="ib" id="bFit" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="bSave" aria-label="이미지로 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
   </div>
-  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div><div id="stampOv" hidden><img alt=""><i class="hd"></i><div class="sbar"><button class="sbtn" data-a="no">취소</button><button class="sbtn ok" data-a="ok">찍기</button></div></div></div>
+  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div><div id="stampOv" hidden><div class="bx"><img alt=""><i class="hd"></i><i class="rot"></i></div><div class="sbar"><button class="sbtn" data-a="no">취소</button><button class="sbtn ok" data-a="ok">찍기</button></div></div></div>
   <div class="panel" id="panel">
     <button class="hide" id="bHide" aria-expanded="true"><i></i><span id="hideTxt">도구 숨기기</span></button>
     <div class="pbody">
@@ -253,11 +259,11 @@ h2{font-size:19px;margin:26px 0 10px}
 </div></div>
 
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.6.2"></script>
-<script src="dojan.js?v=1.6.2"></script>
-<script src="engine.js?v=1.6.2"></script>
-<script src="photo.js?v=1.6.2"></script>
-<script src="app.js?v=1.6.2"></script>
-<script src="stamp.js?v=1.6.2"></script>
+<script src="catalog.js?v=1.6.3"></script>
+<script src="dojan.js?v=1.6.3"></script>
+<script src="engine.js?v=1.6.3"></script>
+<script src="photo.js?v=1.6.3"></script>
+<script src="app.js?v=1.6.3"></script>
+<script src="stamp.js?v=1.6.3"></script>
 </body>
 </html>

@@ -126,37 +126,44 @@ const STAMP = (() => {
   const ov = () => $('stampOv');
   function place() {
     const o = ov(); if (!pend || !A.S) { o.hidden = true; return; }
-    const r = stage.getBoundingClientRect(), w = pend.w * A.T.s, h = pend.h * A.T.s, x = pend.x * A.T.s + A.T.x - w / 2, y = pend.y * A.T.s + A.T.y - h / 2;
-    o.hidden = false; o.style.transform = `translate(${x}px,${y}px)`; o.style.width = w + 'px'; o.style.height = h + 'px';
-    o.classList.toggle('below', y < 56); // 위쪽이 좁으면 버튼을 아래에
+    const w = pend.w * A.T.s, h = pend.h * A.T.s, a = pend.a || 0, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), bw = w * c + h * sn, bh = w * sn + h * c;
+    const x = pend.x * A.T.s + A.T.x - bw / 2, y = pend.y * A.T.s + A.T.y - bh / 2;
+    o.hidden = false; o.style.transform = `translate(${x}px,${y}px)`; o.style.width = bw + 'px'; o.style.height = bh + 'px';
+    const bx = o.querySelector('.bx'); bx.style.width = w + 'px'; bx.style.height = h + 'px'; bx.style.transform = `translate(-50%,-50%) rotate(${a}rad)`;
+    o.classList.toggle('below', y < 96); // 위쪽이 좁으면 버튼을 아래에
   }
   async function create(p) {
     const img = pick.make(), W = A.S.W, w = Math.max(30, W * pick.w * (pick.scale || 1)), h = w * img.height / img.width;
-    pend = { img, x: p[0], y: p[1], w, h, blend: pick.blend }; const im = ov().querySelector('img'); im.src = img.toDataURL(); place();
-    $('stHint').textContent = '끌어서 옮기고, 모서리나 두 손가락으로 크기를 바꾼 뒤 찍기를 눌러요.';
+    pend = { img, x: p[0], y: p[1], w, h, a: 0, blend: pick.blend }; const im = ov().querySelector('img'); im.src = img.toDataURL(); place();
+    $('stHint').textContent = '끌어서 옮기고, 모서리로 크기, 위 동그라미로 돌린 뒤 찍기를 눌러요. 두 손가락으로도 크기와 각도를 바꿀 수 있어요.';
   }
   function commit() {
     if (!pend || !A.S) { pend = null; if (ov()) ov().hidden = true; return; }
     const p = pend; pend = null; ov().hidden = true;
-    const r = clampR([p.x - p.w / 2 - 2, p.y - p.h / 2 - 2, p.w + 4, p.h + 4]); if (!r) return;
-    pushUndo(r); A.S.cx.save(); A.S.cx.globalCompositeOperation = p.blend; A.S.cx.drawImage(p.img, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h); A.S.cx.restore(); draw(r); changed();
+    const a = p.a || 0, bw = p.w * Math.abs(Math.cos(a)) + p.h * Math.abs(Math.sin(a)), bh = p.w * Math.abs(Math.sin(a)) + p.h * Math.abs(Math.cos(a));
+    const r = clampR([p.x - bw / 2 - 3, p.y - bh / 2 - 3, bw + 6, bh + 6]); if (!r) return;
+    pushUndo(r); const cx = A.S.cx; cx.save(); cx.globalCompositeOperation = p.blend; cx.translate(p.x, p.y); cx.rotate(a); cx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h); cx.restore(); draw(r); changed();
     toast('찍었어요');
   }
   function cancel() { pend = null; ov().hidden = true; }
   // 손가락 처리 (스탬프를 고른 동안만)
   const P = new Map(); let g = null;
+  const local = q => { const a = -(pend.a || 0), dx = q[0] - pend.x, dy = q[1] - pend.y; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
+  const snap = a => { const st = Math.PI / 2, k = Math.round(a / st); return Math.abs(a - k * st) < 0.09 ? k * st : a; }; // 0·90·180·270도 근처에서 살짝 붙어요
+  const ang2 = () => { const [a, b] = [...P.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
   function down(e) {
     if (!on || !A.S) return false;
     if (e.target.closest && e.target.closest('#stampOv .sbtn')) return false;
     P.set(e.pointerId, [e.clientX, e.clientY]); stage.setPointerCapture(e.pointerId);
-    if (P.size === 2 && pend) { const [a, b] = [...P.values()]; g = { k: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), w: pend.w, h: pend.h }; return true; }
+    if (P.size === 2 && pend) { const [a, b] = [...P.values()]; g = { k: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), w: pend.w, h: pend.h, a0: pend.a || 0, t0: ang2() }; return true; }
     if (P.size === 2) { const [a, b] = [...P.values()]; g = { k: 'zoom', d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, T: { ...A.T } }; return true; }
     if (P.size > 2) return true;
     const q = toDoc(e.clientX, e.clientY);
     if (pend) {
-      const hx = pend.x + pend.w / 2, hy = pend.y + pend.h / 2, tol = 26 / A.T.s;
-      if (Math.abs(q[0] - hx) < tol && Math.abs(q[1] - hy) < tol) { g = { k: 'size', w: pend.w, h: pend.h, d0: Math.hypot(q[0] - pend.x, q[1] - pend.y) }; return true; }
-      if (Math.abs(q[0] - pend.x) < pend.w / 2 + tol / 2 && Math.abs(q[1] - pend.y) < pend.h / 2 + tol / 2) { g = { k: 'move', dx: pend.x - q[0], dy: pend.y - q[1] }; return true; }
+      const L = local(q), tol = 26 / A.T.s, ry = -pend.h / 2 - 44 / A.T.s;
+      if (Math.hypot(L[0], L[1] - ry) < tol * 1.1) { g = { k: 'rot' }; return true; }
+      if (Math.abs(L[0] - pend.w / 2) < tol && Math.abs(L[1] - pend.h / 2) < tol) { g = { k: 'size', w: pend.w, h: pend.h, d0: Math.hypot(q[0] - pend.x, q[1] - pend.y) }; return true; }
+      if (Math.abs(L[0]) < pend.w / 2 + tol / 2 && Math.abs(L[1]) < pend.h / 2 + tol / 2) { g = { k: 'move', dx: pend.x - q[0], dy: pend.y - q[1] }; return true; }
       pend.x = q[0]; pend.y = q[1]; place(); g = { k: 'move', dx: 0, dy: 0 }; return true;
     }
     if (!pick) { $('stHint').textContent = '먼저 아래에서 찍을 것을 골라요.'; g = null; return true; }
@@ -167,9 +174,10 @@ const STAMP = (() => {
     if (g && g.k === 'zoom' && P.size >= 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, r = stage.getBoundingClientRect();
       const sc = Math.min(A.T.fit * 8, Math.max(A.T.fit * 0.7, g.T.s * d / g.d)), k = sc / g.T.s; A.T.s = sc; A.T.x = (cx - r.left) - ((g.cx - r.left) - g.T.x) * k; A.T.y = (cy - r.top) - ((g.cy - r.top) - g.T.y) * k; applyT(); return true; }
     if (!g || !pend) return true;
-    if (g.k === 'pinch' && P.size >= 2) { const [a, b] = [...P.values()], k = Math.max(0.15, Math.hypot(a[0] - b[0], a[1] - b[1]) / g.d); pend.w = Math.min(A.S.W, g.w * k); pend.h = pend.w * g.h / g.w; place(); return true; }
+    if (g.k === 'pinch' && P.size >= 2) { const [a, b] = [...P.values()], k = Math.max(0.15, Math.hypot(a[0] - b[0], a[1] - b[1]) / g.d); pend.w = Math.min(A.S.W, g.w * k); pend.h = pend.w * g.h / g.w; pend.a = snap(g.a0 + ang2() - g.t0); place(); return true; }
     const q = toDoc(e.clientX, e.clientY);
     if (g.k === 'move') { pend.x = q[0] + g.dx; pend.y = q[1] + g.dy; place(); }
+    if (g.k === 'rot') { pend.a = snap(Math.atan2(q[1] - pend.y, q[0] - pend.x) + Math.PI / 2); place(); }
     if (g.k === 'size') { const k = Math.max(0.15, Math.hypot(q[0] - pend.x, q[1] - pend.y) / Math.max(1, g.d0)); pend.w = Math.min(A.S.W, g.w * k); pend.h = pend.w * g.h / g.w; place(); }
     return true;
   }
