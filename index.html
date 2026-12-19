@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>제주 컬러링</title>
+<meta name="claude:search" content="제주 컬러링은 폰에서 손가락으로 색칠하는 컬러링 북 웹앱이에요. 돌하르방, 귤, 성산일출봉, 해녀, 동백꽃, 돌고래 도안을 칸을 탭해 채우거나 직접 그려 칠해요. 연필, 색연필, 크레파스, 마커, 수채화, 물감 붓 질감과 소리가 있고 48색 색연필 팔레트에서 색을 골라요. 내 사진을 선 그림 도안으로 바꿔 칠할 수도 있어요.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#ff8a1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff7ec,#14181f);--card:light-dark(#ffffff,#1e2430);--ink:light-dark(#1f2a44,#eef1f6);--sub:light-dark(#6b7280,#a7b0bf);--line:light-dark(#efdcc4,#2c3442);--acc:#ff8a1f;--navy:#1f2a44}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+/* home */
+#home{max-width:980px;margin:0 auto;padding:22px 16px 60px}
+.hero{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.hero img{width:58px;height:58px;border-radius:16px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.5px}
+.hero p{margin:4px 0 0;color:var(--sub)}
+h2{font-size:19px;margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{background:var(--card);border-radius:16px;padding:8px;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:6px}
+.tile img,.tile .ph{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:#fff}
+.tile b{font-size:15px;padding:0 4px 4px}
+.tile.photo .ph{display:grid;place-items:center;background:linear-gradient(160deg,#ffb15c,#ff8a1f);color:#fff;font-weight:800;font-size:15px;text-align:center;padding:10px}
+.tile.photo .ph svg{width:46px;height:46px;margin:0 auto 6px;display:block}
+.empty{color:var(--sub);font-size:14px}
+.work small{color:var(--sub);font-size:13px;padding:0 4px}
+/* editor */
+#editor{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.top{display:flex;align-items:center;gap:4px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
+.top .ttl{flex:1;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.ib svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib:disabled{opacity:.3}
+.ib.on{background:var(--card)}
+#stage{flex:1;position:relative;overflow:hidden;touch-action:none;background:light-dark(#f3e7d6,#0f1319)}
+#wrap{position:absolute;left:0;top:0;transform-origin:0 0}
+#view{display:block;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);border-radius:6px}
+.panel{background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 10px rgba(0,0,0,.08);padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+.tools{display:flex;gap:2px;overflow-x:auto;padding:0 8px;scrollbar-width:none}
+.tool{flex:1 0 54px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px 2px;border-radius:12px;font-size:12px;color:var(--sub)}
+.tool svg{width:38px;height:38px}
+.tool.sel{background:light-dark(#fff1e2,#2b2419);color:var(--ink);font-weight:700}
+.opts{display:flex;align-items:center;gap:10px;padding:6px 14px 2px}
+.opts label{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.opts input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.sz{flex:1;display:flex;align-items:center;gap:8px}
+.sw{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);white-space:nowrap;padding:8px 4px;min-height:44px}
+.sw i{width:38px;height:22px;border-radius:11px;background:#c9ced8;position:relative;transition:.15s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw[aria-pressed=true] i{background:var(--acc)}.sw[aria-pressed=true] i::after{left:19px}
+.tin{display:flex;gap:4px;overflow-x:auto;padding:12px 10px 6px;margin:4px 8px 0;background:light-dark(#e9ecf2,#262d3a);border-radius:12px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.pc{flex:none;width:30px;height:84px;position:relative;scroll-snap-align:start;transition:transform .12s}
+.pc span{position:absolute;inset:22px 4px 0;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.3),rgba(255,255,255,0) 35%,rgba(0,0,0,0) 65%,rgba(0,0,0,.25))}
+.pc::before{content:"";position:absolute;left:4px;right:4px;top:4px;height:20px;background:#f2d7ae;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.pc::after{content:"";position:absolute;left:11px;right:11px;top:4px;height:8px;background:var(--c);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.pc.sel{transform:translateY(-9px)}
+.pc.sel span{box-shadow:0 0 0 2px var(--ink)}
+.cname{font-size:12px;color:var(--sub);padding:2px 14px 0;min-height:18px}
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(10,14,22,.55);display:grid;place-items:end center;z-index:20}
+.sheet>div{background:var(--card);width:min(560px,100%);max-height:94dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.sheet p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.btn{min-height:48px;border-radius:14px;padding:0 18px;font-weight:700;background:var(--acc);color:#fff;width:100%}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.seg{display:flex;gap:6px;margin:10px 0}
+.seg button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);font-weight:600}
+.seg button.sel{background:var(--navy);color:#fff;border-color:var(--navy)}
+#pPrev{width:100%;border-radius:12px;background:#fff;display:block;margin:6px 0 12px}
+.row{display:flex;gap:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#saveImg{width:100%;border-radius:10px;margin:8px 0}
+@media (min-width:760px){#editor{flex-direction:row;flex-wrap:wrap}.top{width:100%}#stage{height:calc(100% - 56px)}.panel{width:360px;height:calc(100% - 56px);overflow:auto;border-radius:18px 0 0 0}.tin{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="home">
+  <div class="hero"><img src="icon-192.png" alt=""><div><h1>제주 컬러링</h1><p>칸을 탭하면 채워지고, 손가락으로 그리면 결이 남아요</p></div></div>
+  <h2>제주 도안</h2>
+  <div class="grid" id="dojanGrid"></div>
+  <h2>내 작품</h2>
+  <div class="grid" id="workGrid"></div>
+  <p class="empty" id="noWork">색칠한 그림은 이 폰에 자동으로 저장돼요.</p>
+</main>
+
+<section id="editor" hidden>
+  <div class="top">
+    <button class="ib" id="bBack" aria-label="목록으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ttl" id="ttl"></div>
+    <button class="ib" id="bUndo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 010 12"/></svg></button>
+    <button class="ib" id="bRedo" aria-label="다시 하기"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 12"/></svg></button>
+    <button class="ib" id="bFit" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="ib" id="bSound" aria-label="소리"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sWave" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+    <button class="ib" id="bSave" aria-label="이미지로 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+  </div>
+  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div></div>
+  <div class="panel">
+    <div class="tools" id="tools"></div>
+    <div class="opts">
+      <div class="sz"><label for="size">굵기</label><input type="range" id="size" min="0.5" max="2.2" step="0.05" value="1"></div>
+      <button class="sw" id="bClip" aria-pressed="true"><i></i>칸 안에만</button>
+    </div>
+    <div class="tin" id="tin" role="listbox" aria-label="색연필 48색"></div>
+    <div class="cname" id="cname"></div>
+  </div>
+</section>
+
+<div class="sheet" id="photoSheet" hidden><div>
+  <h3>내 사진으로 도안 만들기</h3>
+  <p>사진을 고르면 색칠할 수 있는 선 그림으로 바꿔 드려요. 사진은 이 폰 안에서만 쓰여요.</p>
+  <label class="btn" style="display:grid;place-items:center" for="pFile">사진 고르기</label>
+  <input type="file" id="pFile" accept="image/*" hidden>
+  <div id="pBody" hidden>
+    <div class="seg" id="pLv"><button data-l="1">간단하게</button><button data-l="2" class="sel">보통</button><button data-l="3">자세하게</button></div>
+    <canvas id="pPrev"></canvas>
+    <div class="row"><button class="btn ghost" id="pCancel">닫기</button><button class="btn" id="pGo">이 도안으로 칠하기</button></div>
+  </div>
+  <p id="pMsg" style="margin-top:10px"></p>
+  <button class="btn ghost" id="pClose">닫기</button>
+</div></div>
+
+<div class="sheet" id="saveSheet" hidden><div>
+  <h3>이미지로 저장</h3>
+  <p id="saveMsg">그림을 길게 누르면 사진첩에 저장할 수 있어요.</p>
+  <img id="saveImg" alt="완성한 그림">
+  <button class="btn ghost" id="saveClose">닫기</button>
+</div></div>
+
+<div id="toast" role="status"></div>
+<script src="dojan.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="photo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

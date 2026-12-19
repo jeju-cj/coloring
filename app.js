@@ -1,0 +1,313 @@
+'use strict';
+{
+const DOJAN = [
+  { id: 'hareubang', name: '돌하르방과 귤밭' }, { id: 'tangerine', name: '귤과 귤 단면' }, { id: 'seongsan', name: '성산일출봉과 유채꽃' },
+  { id: 'haenyeo', name: '해녀와 바다' }, { id: 'camellia', name: '동백꽃과 동박새' }, { id: 'dolphin', name: '돌고래와 등대' }];
+const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
+  ['빨강','#e33b44'],['진빨강','#b1222e'],['자주','#7f2632'],['연분홍','#f7b9c3'],['분홍','#fe72a6'],['진분홍','#e84d88'],['코랄','#e3767c'],
+  ['살색','#f1caa9'],['연갈색','#d4a58a'],['베이지','#dcae7a'],['황갈색','#b5650f'],['갈색','#8a4a2b'],['고동','#5a2e1b'],['적갈색','#70452f'],
+  ['연두','#9fd067'],['풀색','#55a650'],['초록','#2f8a3e'],['진초록','#1d5a31'],['청록','#2f8a80'],['에메랄드','#17876a'],['올리브','#98903f'],['국방','#4e634c'],
+  ['하늘','#7ac3f0'],['바다','#3d7dab'],['파랑','#4b78d0'],['코발트','#3a58ae'],['남색','#2f3570'],['군청','#1c2a68'],['프러시안','#26575e'],
+  ['연보라','#b393d6'],['보라','#815497'],['진보라','#58307a'],['자두','#8b4964'],['와인','#632b50'],
+  ['회색','#9895a6'],['진회색','#5e606d'],['고동검정','#3b2a22'],['검정','#1e1e22']];
+const ORDER = ['cpencil', 'pencil', 'crayon', 'marker', 'water', 'paint', 'eraser'];
+const $ = id => document.getElementById(id);
+
+/* ---------- 저장소 (이 폰 안, IndexedDB) ---------- */
+const DB = (() => {
+  let dbp = null; const mem = new Map();
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise((res) => {
+      try { const r = indexedDB.open('jeju-coloring', 1);
+        r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('works')) d.createObjectStore('works', { keyPath: 'id' }); };
+        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+      } catch (e) { res(null); } });
+    return dbp;
+  }
+  async function tx(mode, fn) { const d = await open(); if (!d) return fn(null); return new Promise((res, rej) => { const t = d.transaction('works', mode), s = t.objectStore('works'); const out = fn(s); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); }); }
+  return {
+    put: w => tx('readwrite', s => s ? s.put(w) : mem.set(w.id, w)),
+    del: id => tx('readwrite', s => s ? s.delete(id) : mem.delete(id)),
+    get: id => tx('readonly', s => s ? s.get(id) : mem.get(id)),
+    all: () => tx('readonly', s => s ? s.getAll() : [...mem.values()]),
+    ok: async () => !!(await open()),
+  };
+})();
+
+function toast(t, ms = 2200) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), ms); }
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const blobOf = (c, type = 'image/png', q) => new Promise(r => c.toBlob(r, type, q));
+const fmtDate = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/* ---------- 홈 ---------- */
+const camIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>';
+function renderHome() {
+  $('dojanGrid').innerHTML = `<button class="tile photo" id="tPhoto"><div class="ph"><div>${camIcon}내 사진으로<br>도안 만들기</div></div><b>사진 도안</b></button>` +
+    DOJAN.map(d => `<button class="tile" data-d="${d.id}"><img src="${DOJAN_URL[d.id]}" alt=""><b>${d.name}</b></button>`).join('');
+  renderWorks();
+}
+async function renderWorks() {
+  let list = []; try { list = (await DB.all()) || []; } catch (e) {}
+  list.sort((a, b) => b.updated - a.updated);
+  $('noWork').hidden = list.length > 0;
+  $('workGrid').innerHTML = list.map(w => `<div class="tile work"><button data-w="${w.id}" style="text-align:left;padding:0"><img src="${w.thumb || ''}" alt=""></button><b>${esc(w.name)}</b><small>${fmtDate(w.updated)}</small><button data-del="${w.id}" style="font-size:13px;color:var(--sub);text-align:left;padding:6px 4px;min-height:36px">삭제</button></div>`).join('');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('home').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'tPhoto') return openPhoto();
+  if (t.dataset.d) { const d = DOJAN.find(x => x.id === t.dataset.d); return openEditor({ kind: 'dojan', dojan: d.id, name: d.name }); }
+  if (t.dataset.w) { const w = await DB.get(t.dataset.w); if (w) openEditor(w); return; }
+  if (t.dataset.del) { if (delArm === t.dataset.del) { await DB.del(t.dataset.del); delArm = null; toast('지웠어요'); renderWorks(); } else { delArm = t.dataset.del; toast('한 번 더 누르면 지워져요'); setTimeout(() => { delArm = null; }, 3000); } }
+});
+let delArm = null;
+
+/* ---------- 편집기 ---------- */
+const view = $('view'), vx = view.getContext('2d'), stage = $('stage'), wrap = $('wrap');
+let S = null;               // current document
+let tool = 'cpencil', color = '#fb9d3a', cname = '귤색', sizeMul = 1, clip = true;
+try { const p = JSON.parse(localStorage.getItem('jc-pref') || '{}'); if (p.tool && E.TOOLS[p.tool]) tool = p.tool; if (p.color) { color = p.color; cname = p.cname || ''; } if (p.size) sizeMul = p.size; if (p.clip === false) clip = false; } catch (e) {}
+const savePref = () => { try { localStorage.setItem('jc-pref', JSON.stringify({ tool, color, cname, size: sizeMul, clip })); } catch (e) {} };
+
+function toolIcon(t, c) {
+  const body = {
+    cpencil: `<rect x="-4" y="-2" width="8" height="26" fill="${c}" stroke="#2a2a2a"/><path d="M-4,-2 L0,-13 L4,-2 Z" fill="#f2d7ae" stroke="#2a2a2a"/><path d="M-1.6,-8.5 L0,-13 L1.6,-8.5 Z" fill="${c}"/>`,
+    pencil: `<rect x="-4" y="-2" width="8" height="26" fill="#f4c430" stroke="#2a2a2a"/><rect x="-4" y="20" width="8" height="5" fill="#f19cb0" stroke="#2a2a2a"/><path d="M-4,-2 L0,-13 L4,-2 Z" fill="#f2d7ae" stroke="#2a2a2a"/><path d="M-1.6,-8.5 L0,-13 L1.6,-8.5 Z" fill="#333"/>`,
+    crayon: `<path d="M-6,-4 C-6,-12 6,-12 6,-4 L6,20 L-6,20 Z" fill="${c}" stroke="#2a2a2a"/><rect x="-6" y="2" width="12" height="13" fill="#fff" stroke="#2a2a2a"/><rect x="-6" y="5" width="12" height="7" fill="${c}" opacity=".55"/>`,
+    marker: `<rect x="-6" y="-2" width="12" height="24" rx="3" fill="#f3f3f3" stroke="#2a2a2a"/><rect x="-6" y="-2" width="12" height="8" rx="2" fill="${c}" stroke="#2a2a2a"/><path d="M-3,-2 L-2,-11 L2,-11 L3,-2 Z" fill="${c}" stroke="#2a2a2a"/>`,
+    water: `<rect x="-2.5" y="2" width="5" height="22" fill="#c88a4a" stroke="#2a2a2a"/><rect x="-3.5" y="-3" width="7" height="6" fill="#ccc" stroke="#2a2a2a"/><path d="M-3.5,-3 C-5,-9 -2,-14 0,-16 C2,-14 5,-9 3.5,-3 Z" fill="${c}" stroke="#2a2a2a"/>`,
+    paint: `<rect x="-2.5" y="4" width="5" height="20" fill="#7a4a2a" stroke="#2a2a2a"/><rect x="-5" y="-2" width="10" height="7" fill="#ccc" stroke="#2a2a2a"/><path d="M-5,-2 L-5,-11 C-2,-13 2,-13 5,-11 L5,-2 Z" fill="${c}" stroke="#2a2a2a"/>`,
+    eraser: `<rect x="-7" y="-10" width="14" height="30" rx="3" fill="#fff" stroke="#2a2a2a"/><rect x="-7" y="6" width="14" height="14" rx="2" fill="#5b8fd6" stroke="#2a2a2a"/>`,
+  }[t];
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 21) rotate(35)" stroke-width="1.3">${body}</g></svg>`;
+}
+function renderTools() {
+  $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('');
+}
+function renderTin() {
+  $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
+  $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
+}
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; tool = b.dataset.t; savePref(); renderTools(); renderTin(); });
+$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); });
+$('size').addEventListener('input', e => { sizeMul = +e.target.value; savePref(); });
+$('bClip').addEventListener('click', () => { clip = !clip; $('bClip').setAttribute('aria-pressed', clip); savePref(); toast(clip ? '선 밖으로 안 나가게 칠해요' : '자유롭게 칠해요'); });
+function syncSound() { $('bSound').classList.toggle('on', SND.on); $('sWave').style.opacity = SND.on ? 1 : 0.15; $('bSound').setAttribute('aria-pressed', SND.on); }
+$('bSound').addEventListener('click', () => { SND.setOn(!SND.on); syncSound(); toast(SND.on ? '소리 켬' : '소리 끔'); });
+
+async function openEditor(w) {
+  $('home').hidden = true; $('editor').hidden = false; $('ttl').textContent = w.name; toast('도안 준비 중…', 1200);
+  await new Promise(r => setTimeout(r, 30));
+  let line;
+  if (w.kind === 'photo') { const img = await loadImg(URL.createObjectURL(w.line)); line = E.mk(img.width, img.height); line.getContext('2d').drawImage(img, 0, 0); }
+  else { const img = await loadImg(DOJAN_URL[w.dojan]); line = E.mk(1200, 1600); const lx = line.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, 1200, 1600); lx.drawImage(img, 0, 0, 1200, 1600); }
+  const W = line.width, H = line.height, col = E.mk(W, H);
+  if (w.color) { try { const ci = await loadImg(URL.createObjectURL(w.color)); col.getContext('2d').drawImage(ci, 0, 0, W, H); } catch (e) {} }
+  S = { rec: w, id: w.id || null, W, H, line, col, cx: col.getContext('2d'), raw: E.mk(W, H), R: E.regions(line), masks: new Map(), undo: [], redo: [], unit: Math.max(W, H) / 1600, dirty: false };
+  S.rx = S.raw.getContext('2d');
+  view.width = W; view.height = H; view.style.width = W + 'px'; view.style.height = H + 'px';
+  paperPat = vx.createPattern(E.grains().paper, 'repeat');
+  draw([0, 0, W, H]); fit(); updUndo();
+}
+let paperPat = null;
+async function closeEditor() { await saveNow(); S = null; $('editor').hidden = true; $('home').hidden = false; renderWorks(); }
+$('bBack').addEventListener('click', closeEditor);
+
+/* view transform */
+let T = { x: 0, y: 0, s: 1, fit: 1 };
+function applyT() { wrap.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.s})`; }
+function fit() { if (!S) return; const r = stage.getBoundingClientRect(); const s = Math.min(r.width / S.W, r.height / S.H) * 0.95; T = { s, fit: s, x: (r.width - S.W * s) / 2, y: (r.height - S.H * s) / 2 }; applyT(); }
+$('bFit').addEventListener('click', fit);
+addEventListener('resize', () => { if (S) fit(); });
+function toDoc(cx, cy) { const r = stage.getBoundingClientRect(); return [(cx - r.left - T.x) / T.s, (cy - r.top - T.y) / T.s]; }
+
+/* drawing the screen */
+let pend = null, raf = 0;
+function draw(rc) { if (!pend) pend = rc.slice(); else { const x0 = Math.min(pend[0], rc[0]), y0 = Math.min(pend[1], rc[1]); pend = [x0, y0, Math.max(pend[0] + pend[2], rc[0] + rc[2]) - x0, Math.max(pend[1] + pend[3], rc[1] + rc[3]) - y0]; } if (!raf) raf = requestAnimationFrame(flush); }
+function clampR(r) { const x = Math.max(0, Math.floor(r[0])), y = Math.max(0, Math.floor(r[1])), x2 = Math.min(S.W, Math.ceil(r[0] + r[2])), y2 = Math.min(S.H, Math.ceil(r[1] + r[3])); return x2 > x && y2 > y ? [x, y, x2 - x, y2 - y] : null; }
+function liveTex(r) { // masked live stroke for rect r
+  const [x, y, w, h] = r, c = E.mk(w, h), t = c.getContext('2d'); t.drawImage(S.raw, x, y, w, h, 0, 0, w, h);
+  E.applyGrain(c, live.tool, x, y);
+  if (live.mask) { t.globalCompositeOperation = 'destination-in'; t.drawImage(live.mask.c, live.mask.bx - x, live.mask.by - y); }
+  return c;
+}
+function flush() {
+  raf = 0; if (!S || !pend) return; const r = clampR(pend); pend = null; if (!r) return; const [x, y, w, h] = r;
+  vx.save(); vx.globalCompositeOperation = 'source-over'; vx.fillStyle = '#fff'; vx.fillRect(x, y, w, h); vx.fillStyle = paperPat; vx.fillRect(x, y, w, h);
+  if (live && live.drawn) {
+    const tex = liveTex(r), T2 = E.TOOLS[live.tool];
+    if (live.tool === 'eraser') { const c = E.mk(w, h), t = c.getContext('2d'); t.drawImage(S.col, x, y, w, h, 0, 0, w, h); t.globalCompositeOperation = 'destination-out'; t.drawImage(tex, 0, 0); vx.drawImage(c, x, y); }
+    else { vx.drawImage(S.col, x, y, w, h, x, y, w, h); vx.globalAlpha = T2.op; vx.globalCompositeOperation = T2.blend; vx.drawImage(tex, x, y); }
+  } else vx.drawImage(S.col, x, y, w, h, x, y, w, h);
+  vx.globalAlpha = 1; vx.globalCompositeOperation = 'multiply'; vx.drawImage(S.line, x, y, w, h, x, y, w, h); vx.restore();
+}
+
+/* regions */
+function regionAt(p) {
+  const R = S.R, X = Math.round(p[0]), Y = Math.round(p[1]);
+  for (let rr = 0; rr <= 8; rr += 2) for (let dy = -rr; dy <= rr; dy += 2) for (let dx = -rr; dx <= rr; dx += 2) { const x = X + dx, y = Y + dy; if (x < 0 || y < 0 || x >= R.W || y >= R.H) continue; const id = R.lab[y * R.W + x]; if (id >= 0) return id; }
+  return -1;
+}
+function maskOf(id) { let m = S.masks.get(id); if (!m) { m = E.regionMask(S.R, id); if (S.masks.size > 60) S.masks.clear(); S.masks.set(id, m); } return m; }
+
+/* undo */
+function pushUndo(r) { const [x, y, w, h] = r; S.undo.push({ x, y, d: S.cx.getImageData(x, y, w, h) }); let px = 0; for (let i = S.undo.length - 1; i >= 0; i--) { px += S.undo[i].d.width * S.undo[i].d.height; if (px > 16e6 || S.undo.length - i > 40) { S.undo.splice(0, i); break; } } S.redo = []; updUndo(); }
+function swap(from, to) { const u = from.pop(); if (!u) return; to.push({ x: u.x, y: u.y, d: S.cx.getImageData(u.x, u.y, u.d.width, u.d.height) }); S.cx.putImageData(u.d, u.x, u.y); draw([u.x, u.y, u.d.width, u.d.height]); changed(); updUndo(); }
+$('bUndo').addEventListener('click', () => S && swap(S.undo, S.redo));
+$('bRedo').addEventListener('click', () => S && swap(S.redo, S.undo));
+function updUndo() { $('bUndo').disabled = !S || !S.undo.length; $('bRedo').disabled = !S || !S.redo.length; }
+
+/* tap fill */
+function tapFill(p) {
+  const id = regionAt(p); if (id < 0) return;
+  const m = maskOf(id), s = E.TOOLS[tool].size * sizeMul * S.unit;
+  const tex = E.fillTexture(tool, color, m.c, m.bx, m.by, s), r = clampR([m.bx, m.by, m.w, m.h]); if (!r) return;
+  pushUndo(r); const T2 = E.TOOLS[tool];
+  S.cx.save(); S.cx.globalAlpha = T2.op; S.cx.globalCompositeOperation = T2.blend; S.cx.drawImage(tex, m.bx, m.by); S.cx.restore();
+  draw(r); changed(); SND.scribble(tool);
+}
+
+/* strokes */
+let live = null;
+function startStroke(pts) {
+  const s = E.TOOLS[tool].size * sizeMul * S.unit;
+  live = { tool, st: E.newState(tool, tool === 'eraser' ? '#000' : color, s), s, pts: [], box: null, drawn: false, mask: null };
+  if (clip) { const id = regionAt(pts[0]); if (id >= 0) live.mask = maskOf(id); }
+  SND.start(tool);
+  for (const p of pts) addPoint(p);
+}
+function grow(r) { live.box = live.box ? [Math.min(live.box[0], r[0]), Math.min(live.box[1], r[1]), Math.max(live.box[0] + live.box[2], r[0] + r[2]) - Math.min(live.box[0], r[0]), Math.max(live.box[1] + live.box[3], r[1] + r[3]) - Math.min(live.box[1], r[1])] : r; }
+function addPoint(p, last = false) {
+  const P = live.pts; if (P.length && !last && Math.hypot(p[0] - P[P.length - 1][0], p[1] - P[P.length - 1][1]) < 1.5 * S.unit) return;
+  if (!last) P.push(p); const n = P.length; if (n < 2 && !last) return;
+  E.segment(S.rx, live.st, P, Math.max(1, n - 1), last); live.drawn = true;
+  const q = P.slice(Math.max(0, n - 3)), m = live.s * 1.2 + 10;
+  const x0 = Math.min(...q.map(a => a[0])) - m, y0 = Math.min(...q.map(a => a[1])) - m, x1 = Math.max(...q.map(a => a[0])) + m, y1 = Math.max(...q.map(a => a[1])) + m;
+  const r = [x0, y0, x1 - x0, y1 - y0]; grow(r); draw(r);
+}
+function endStroke(commit) {
+  SND.stop(); if (!live) return; const L = live;
+  if (commit && L.pts.length === 1) { L.pts.push([L.pts[0][0] + 0.5, L.pts[0][1] + 0.3]); }
+  if (commit && L.pts.length >= 2) addPoint(L.pts[L.pts.length - 1], true);
+  const r = L.box && clampR(L.box);
+  if (commit && r) {
+    const tex = liveTex(r); if (L.tool === 'water') E.waterRim(tex, L.st.color);
+    pushUndo(r); const T2 = E.TOOLS[L.tool];
+    S.cx.save(); S.cx.globalAlpha = T2.op; S.cx.globalCompositeOperation = T2.blend; S.cx.drawImage(tex, r[0], r[1]); S.cx.restore(); changed();
+  }
+  if (r) S.rx.clearRect(r[0], r[1], r[2], r[3]);
+  live = null; if (r) draw(r);
+}
+
+/* pointers: 한 손가락 = 칠하기, 두 손가락 = 확대/이동 */
+const ptrs = new Map(); let gest = null, pinch = null, lock = false;
+stage.addEventListener('pointerdown', e => {
+  if (!S) return; stage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1 && !lock) { gest = { x0: e.clientX, y0: e.clientY, t0: performance.now(), lt: performance.now(), lx: e.clientX, ly: e.clientY, pts: [toDoc(e.clientX, e.clientY)], started: false }; }
+  else if (ptrs.size === 2) {
+    if (live) endStroke(false); gest = null; lock = true;
+    const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, T: { ...T } };
+  }
+});
+stage.addEventListener('pointermove', e => {
+  if (!S || !ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, r = stage.getBoundingClientRect();
+    const s = Math.min(T.fit * 8, Math.max(T.fit * 0.7, pinch.T.s * d / pinch.d)), k = s / pinch.T.s;
+    T.s = s; T.x = (cx - r.left) - ((pinch.cx - r.left) - pinch.T.x) * k; T.y = (cy - r.top) - ((pinch.cy - r.top) - pinch.T.y) * k; applyT(); return;
+  }
+  if (!gest) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) {
+    const p = toDoc(ev.clientX, ev.clientY);
+    if (!gest.started) { gest.pts.push(p); if (Math.hypot(ev.clientX - gest.x0, ev.clientY - gest.y0) > 7) { gest.started = true; startStroke(gest.pts); } }
+    else addPoint(p);
+  }
+  const now = performance.now(), sp = Math.hypot(e.clientX - gest.lx, e.clientY - gest.ly) / Math.max(1, now - gest.lt); gest.lt = now; gest.lx = e.clientX; gest.ly = e.clientY;
+  SND.move(sp);
+});
+function up(e) {
+  if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) pinch = null; if (ptrs.size === 0) lock = false; return; }
+  if (ptrs.size === 0) lock = false;
+  if (!gest) return; const g = gest; gest = null;
+  if (e.type === 'pointercancel') { endStroke(false); return; }
+  if (g.started) endStroke(true); else if (performance.now() - g.t0 < 450) tapFill(g.pts[0]);
+}
+stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+stage.addEventListener('wheel', e => { if (!S) return; e.preventDefault(); const r = stage.getBoundingClientRect(), s = Math.min(T.fit * 8, Math.max(T.fit * 0.7, T.s * Math.exp(-e.deltaY / 400))), k = s / T.s; T.x = (e.clientX - r.left) - (e.clientX - r.left - T.x) * k; T.y = (e.clientY - r.top) - (e.clientY - r.top - T.y) * k; T.s = s; applyT(); }, { passive: false });
+
+/* 자동 저장 */
+let saveT = 0;
+function changed() { S.dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 1500); }
+async function composite(maxSide) {
+  const sc = maxSide ? Math.min(1, maxSide / Math.max(S.W, S.H)) : 1, w = Math.round(S.W * sc), h = Math.round(S.H * sc), c = E.mk(w, h), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(S.col, 0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.drawImage(S.line, 0, 0, w, h); return c;
+}
+async function saveNow() {
+  clearTimeout(saveT); if (!S || !S.dirty) return; S.dirty = false;
+  try {
+    const rec = S.rec; if (!S.id) { S.id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    if (rec.kind === 'photo' && !rec.line) rec.line = await blobOf(S.line);
+    const out = { v: 1, id: S.id, kind: rec.kind, dojan: rec.dojan || null, name: rec.name, line: rec.kind === 'photo' ? rec.line : null, color: await blobOf(S.col), thumb: (await composite(320)).toDataURL('image/jpeg', 0.8), updated: Date.now() };
+    S.rec = out; await DB.put(out);
+  } catch (e) { toast('이 화면에서는 저장이 안 돼요'); }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+
+/* 이미지로 저장 */
+$('bSave').addEventListener('click', async () => {
+  if (!S) return; const c = await composite(), blob = await blobOf(c), name = `제주컬러링_${S.rec.name}_${new Date().toISOString().slice(0, 10)}.png`;
+  saveNow();
+  if (window.JejuApp && window.JejuApp.saveImage) { try { window.JejuApp.saveImage(c.toDataURL('image/png'), name); return; } catch (e) {} }
+  if (window.claude && window.claude.use) {
+    try { const dl = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 4000))]);
+      if (dl) { await dl.save({ filename: name, data: blob }); toast('그림을 저장했어요'); return; } } catch (e) {}
+    showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); return;
+  }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('다운로드 폴더에 저장했어요'); }
+  catch (e) { showSave(c, '그림을 길게 누르면 사진첩에 저장할 수 있어요.'); }
+});
+function showSave(c, msg) { $('saveMsg').textContent = msg; $('saveImg').src = c.toDataURL('image/png'); $('saveSheet').hidden = false; }
+$('saveClose').addEventListener('click', () => { $('saveSheet').hidden = true; });
+
+/* 사진 도안 */
+let pImg = null, pLv = 2, pLine = null;
+function openPhoto() { $('photoSheet').hidden = false; $('pBody').hidden = true; $('pMsg').textContent = ''; $('pClose').hidden = false; }
+function closePhoto() { $('photoSheet').hidden = true; $('pFile').value = ''; }
+$('pClose').addEventListener('click', closePhoto); $('pCancel').addEventListener('click', closePhoto);
+$('pFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { pImg = await loadImg(URL.createObjectURL(f)); } catch (err) { $('pMsg').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
+  $('pBody').hidden = false; $('pClose').hidden = true; runPhoto();
+});
+$('pLv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pLv = +b.dataset.l; [...$('pLv').children].forEach(x => x.classList.toggle('sel', x === b)); runPhoto(); });
+async function runPhoto() {
+  if (!pImg) return; const steps = ['', '색을 나누는 중', '칸을 정리하는 중', '선을 그리는 중', ''];
+  $('pGo').disabled = true; $('pMsg').textContent = '도안으로 바꾸는 중…';
+  pLine = await PHOTO.convert(pImg, pLv, 1600, s => { if (steps[s]) $('pMsg').textContent = steps[s] + '…'; });
+  const pv = $('pPrev'); pv.width = pLine.width / 2; pv.height = pLine.height / 2; pv.getContext('2d').drawImage(pLine, 0, 0, pv.width, pv.height);
+  $('pMsg').textContent = '마음에 들면 아래 버튼을 눌러요. 단계를 바꿔 볼 수도 있어요.'; $('pGo').disabled = false;
+}
+$('pGo').addEventListener('click', async () => {
+  if (!pLine) return; const line = await blobOf(pLine); closePhoto();
+  const n = (await DB.all() || []).filter(w => w.kind === 'photo').length + 1;
+  openEditor({ kind: 'photo', name: `내 사진 도안 ${n}`, line });
+});
+
+/* 앱 설치/업데이트 */
+if ('serviceWorker' in navigator && !(window.claude)) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => { const nw = reg.installing; nw && nw.addEventListener('statechange', () => { if (nw.state === 'activated' && hadSW) toast('새 기능이 들어왔어요. 앱을 다시 열면 적용돼요', 4000); }); });
+  }).catch(() => {});
+}
+
+renderHome(); renderTools(); renderTin(); syncSound();
+$('size').value = sizeMul; $('bClip').setAttribute('aria-pressed', clip);
+// 안드로이드 앱(APK)에서 뒤로 가기·저장
+window.__appBack = () => { if (!$('saveSheet').hidden) { $('saveSheet').hidden = true; return true; } if (!$('photoSheet').hidden) { closePhoto(); return true; } if (S) { closeEditor(); return true; } return false; };
+window.__appSave = () => { saveNow(); };
+window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
+}
