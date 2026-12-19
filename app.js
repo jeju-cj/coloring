@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.8.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.8.1'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -108,8 +108,9 @@ let delArm = null;
 const view = $('view'), vx = view.getContext('2d'), stage = $('stage'), wrap = $('wrap');
 let S = null;               // current document
 let tool = 'cpencil', color = '#fb9d3a', cname = '귤색', sizeMul = 1, clip = true;
-try { const p = JSON.parse(localStorage.getItem('jc-pref') || '{}'); if (p.tool && E.TOOLS[p.tool]) tool = p.tool; if (p.color) { color = p.color; cname = p.cname || ''; } if (p.size) sizeMul = p.size; if (p.clip === false) clip = false; } catch (e) {}
-const savePref = () => { try { localStorage.setItem('jc-pref', JSON.stringify({ tool, color, cname, size: sizeMul, clip })); } catch (e) {} };
+let picking = false, custom = null;
+try { const p = JSON.parse(localStorage.getItem('jc-pref') || '{}'); if (p.custom) custom = p.custom; if (p.tool && E.TOOLS[p.tool]) tool = p.tool; if (p.color) { color = p.color; cname = p.cname || ''; } if (p.size) sizeMul = p.size; if (p.clip === false) clip = false; } catch (e) {}
+const savePref = () => { try { localStorage.setItem('jc-pref', JSON.stringify({ tool, color, cname, size: sizeMul, clip, custom })); } catch (e) {} };
 
 const TIP = { cpencil: -13, pencil: -13, crayon: -10.5, marker: -11, water: -16, paint: -12, eraser: -10 };
 function toolIcon(t, c, rot = 35) {
@@ -124,17 +125,30 @@ function toolIcon(t, c, rot = 35) {
   }[t];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(20 21) rotate(${rot})" stroke-width="1.3">${body}</g></svg>`;
 }
+/* 스포이드: 그림에서 색을 골라 그 색으로 칠해요 */
+function setPicking(v) { picking = v; if (v && typeof STAMP !== 'undefined') STAMP.setOn(false); renderTools(); if (v) toast('색을 가져올 곳을 눌러요'); }
+const hex2 = n => n.toString(16).padStart(2, '0');
+function pickColor(p) {
+  picking = false; const X = Math.round(p[0]), Y = Math.round(p[1]), R = 3, x0 = Math.max(0, X - R), y0 = Math.max(0, Y - R), w = Math.min(S.W, X + R + 1) - x0, h = Math.min(S.H, Y + R + 1) - y0;
+  if (w <= 0 || h <= 0) { renderTools(); return; }
+  const c = S.cx.getImageData(x0, y0, w, h).data, l = S.line.getContext('2d').getImageData(x0, y0, w, h).data; let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < c.length; i += 4) { const a = c[i + 3] / 255, k = [0, 1, 2].map(j => (c[i + j] * a + 255 * (1 - a)) * l[i + j] / 255); r += k[0]; g += k[1]; b += k[2]; n++; }
+  const hx = '#' + hex2(Math.round(r / n)) + hex2(Math.round(g / n)) + hex2(Math.round(b / n)), inPal = PAL.find(([, c2]) => c2.toLowerCase() === hx);
+  color = inPal ? inPal[1] : hx; cname = inPal ? inPal[0] : '고른 색'; if (!inPal) custom = hx;
+  if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); toast(inPal ? `${cname}을 골랐어요` : '이 색으로 칠할 수 있어요');
+}
 function renderTools() {
   const st = (typeof STAMP !== 'undefined') && STAMP.on;
-  $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool && !st ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool && !st}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('') +
-    `<button class="tool stamp${st ? ' sel' : ''}" id="bStamp" aria-pressed="${!!st}"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="14" y="5" width="12" height="15" rx="5" fill="#8a5a3c" stroke="#2a2a2a" stroke-width="1.3"/><rect x="8" y="20" width="24" height="7" rx="2" fill="#d9b48a" stroke="#2a2a2a" stroke-width="1.3"/><rect x="10" y="27" width="20" height="6" fill="#c8312b" stroke="#2a2a2a" stroke-width="1.3"/></svg><span>스탬프</span></button>`;
+  $('tools').innerHTML = ORDER.map(t => `<button class="tool${t === tool && !st && !picking ? ' sel' : ''}" data-t="${t}" aria-pressed="${t === tool && !st && !picking}">${toolIcon(t, color)}<span>${E.TOOLS[t].name}</span></button>`).join('') +
+    `<button class="tool stamp${st ? ' sel' : ''}" id="bStamp" aria-pressed="${!!st}"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="14" y="5" width="12" height="15" rx="5" fill="#8a5a3c" stroke="#2a2a2a" stroke-width="1.3"/><rect x="8" y="20" width="24" height="7" rx="2" fill="#d9b48a" stroke="#2a2a2a" stroke-width="1.3"/><rect x="10" y="27" width="20" height="6" fill="#c8312b" stroke="#2a2a2a" stroke-width="1.3"/></svg><span>스탬프</span></button>` +
+    `<button class="tool pick${picking ? ' sel' : ''}" id="bPick" aria-pressed="${picking}"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M27 6l7 7-4 4-2-2-11 11-5 1 1-5 11-11-2-2z" fill="#e9eef3" stroke="#2a2a2a" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 28l-4 5" stroke="#2a2a2a" stroke-width="2" stroke-linecap="round"/><circle cx="7" cy="34" r="3" fill="${color}" stroke="#2a2a2a" stroke-width="1.2"/></svg><span>스포이드</span></button>`;
 }
 function renderTin() {
-  $('tin').innerHTML = PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
+  $('tin').innerHTML = (custom ? `<button class="pc${custom === color ? ' sel' : ''}" style="--c:${custom}" data-c="${custom}" data-n="고른 색" role="option" aria-selected="${custom === color}" aria-label="스포이드로 고른 색"><span style="background-color:${custom}"></span></button>` : '') + PAL.map(([n, c]) => `<button class="pc${c === color ? ' sel' : ''}" style="--c:${c}" data-c="${c}" data-n="${n}" role="option" aria-selected="${c === color}" aria-label="${n}"><span style="background-color:${c}"></span></button>`).join('');
   $('cname').textContent = `${E.TOOLS[tool].name} · ${tool === 'eraser' ? '지우개' : cname}`;
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; if (b.id === 'bStamp') { STAMP.setOn(!STAMP.on); return; } if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
-$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; if (b.id === 'bPick') { setPicking(!picking); return; } picking = false; if (b.id === 'bStamp') { STAMP.setOn(!STAMP.on); return; } if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); tool = b.dataset.t; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
+$('tin').addEventListener('click', e => { const b = e.target.closest('.pc'); if (!b) return; picking = false; if ((typeof STAMP !== 'undefined')) STAMP.setOn(false); color = b.dataset.c; cname = b.dataset.n; if (tool === 'eraser') tool = 'cpencil'; savePref(); renderTools(); renderTin(); syncPanel(); updSize(); });
 /* 굵기 보기: 슬라이더 옆 동그라미, 움직이는 동안 화면 가운데 실제 크기, 칠하는 동안 손가락 위치에 붓 크기 */
 function brushPx() { return S ? E.TOOLS[tool].size * sizeMul * S.unit * T.s : 10 * sizeMul; }
 function tint() { return tool === 'eraser' ? '#ffffff' : color; }
@@ -179,7 +193,8 @@ async function openEditor(w) {
   const W = line.width, H = line.height, col = E.mk(W, H);
   if (w.color) { try { const ci = await loadImg(URL.createObjectURL(w.color)); col.getContext('2d').drawImage(ci, 0, 0, W, H); } catch (e) {} }
   S = { rec: w, id: w.id || null, W, H, line, col, cx: col.getContext('2d'), raw: E.mk(W, H), R: E.regions(line), masks: new Map(), undo: [], redo: [], unit: Math.max(W, H) / 1600, dirty: false };
-  S.rx = S.raw.getContext('2d');
+  S.rx = S.raw.getContext('2d'); S.stamps = []; S.editId = null;
+  for (const st of (w.stamps || [])) { try { const im = await loadImg(st.src); S.stamps.push({ ...st, id: 's' + Math.random().toString(36).slice(2, 9), img: im }); } catch (e) {} }
   view.width = W; view.height = H; view.style.width = W + 'px'; view.style.height = H + 'px';
   paperPat = vx.createPattern(E.grains().paper, 'repeat');
   draw([0, 0, W, H]); fit(); updUndo();
@@ -215,7 +230,17 @@ function flush() {
     else { vx.drawImage(S.col, x, y, w, h, x, y, w, h); vx.globalAlpha = T2.op; vx.globalCompositeOperation = T2.blend; vx.drawImage(tex, x, y); }
   } else vx.drawImage(S.col, x, y, w, h, x, y, w, h);
   vx.globalAlpha = 1; vx.globalCompositeOperation = 'multiply'; vx.drawImage(S.line, x, y, w, h, x, y, w, h); vx.restore();
+  if (S.stamps.length) { vx.save(); vx.beginPath(); vx.rect(x, y, w, h); vx.clip(); drawStamps(vx, 1, S.editId); vx.restore(); }
 }
+/* 찍은 스탬프: 그림과 따로 떠 있어서, 다시 눌러 옮기거나 지울 수 있어요 (지우개는 스탬프를 건드리지 않아요) */
+function drawStamps(ctx, k = 1, skip = null) {
+  for (const st of S.stamps) { if (st.id === skip || !st.img) continue; ctx.save(); ctx.globalCompositeOperation = st.blend || 'source-over'; ctx.translate(st.x * k, st.y * k); ctx.rotate(st.a || 0); ctx.drawImage(st.img, -st.w * k / 2, -st.h * k / 2, st.w * k, st.h * k); ctx.restore(); }
+}
+function stampRect(st) { const a = st.a || 0, bw = st.w * Math.abs(Math.cos(a)) + st.h * Math.abs(Math.sin(a)), bh = st.w * Math.abs(Math.sin(a)) + st.h * Math.abs(Math.cos(a)); return [st.x - bw / 2 - 3, st.y - bh / 2 - 3, bw + 6, bh + 6]; }
+function hitStamp(p, tol = 0) { for (let i = S.stamps.length - 1; i >= 0; i--) { const st = S.stamps[i], a = -(st.a || 0), dx = p[0] - st.x, dy = p[1] - st.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= st.w / 2 + tol && Math.abs(ly) <= st.h / 2 + tol) return st; } return null; }
+const cloneStamps = () => S.stamps.map(st => ({ ...st }));
+function stampUndo(before) { S.undo.push({ k: 'st', st: before }); if (S.undo.length > 40) S.undo.shift(); S.redo = []; updUndo(); }
+function redrawAll() { draw([0, 0, S.W, S.H]); }
 
 /* regions */
 function regionAt(p) {
@@ -226,8 +251,10 @@ function regionAt(p) {
 function maskOf(id) { let m = S.masks.get(id); if (!m) { m = E.regionMask(S.R, id); if (S.masks.size > 60) S.masks.clear(); S.masks.set(id, m); } return m; }
 
 /* undo */
-function pushUndo(r) { const [x, y, w, h] = r; S.undo.push({ x, y, d: S.cx.getImageData(x, y, w, h) }); let px = 0; for (let i = S.undo.length - 1; i >= 0; i--) { px += S.undo[i].d.width * S.undo[i].d.height; if (px > 16e6 || S.undo.length - i > 40) { S.undo.splice(0, i); break; } } S.redo = []; updUndo(); }
-function swap(from, to) { const u = from.pop(); if (!u) return; to.push({ x: u.x, y: u.y, d: S.cx.getImageData(u.x, u.y, u.d.width, u.d.height) }); S.cx.putImageData(u.d, u.x, u.y); draw([u.x, u.y, u.d.width, u.d.height]); changed(); updUndo(); }
+function pushUndo(r) { const [x, y, w, h] = r; S.undo.push({ x, y, d: S.cx.getImageData(x, y, w, h) }); let px = 0; for (let i = S.undo.length - 1; i >= 0; i--) { px += S.undo[i].d ? S.undo[i].d.width * S.undo[i].d.height : 0; if (px > 16e6 || S.undo.length - i > 40) { S.undo.splice(0, i); break; } } S.redo = []; updUndo(); }
+function swap(from, to) { const u = from.pop(); if (!u) return;
+  if (u.k === 'st') { if (typeof STAMP !== 'undefined') STAMP.cancel(); to.push({ k: 'st', st: cloneStamps() }); S.stamps = u.st.map(st => ({ ...st })); redrawAll(); changed(); updUndo(); return; }
+  to.push({ x: u.x, y: u.y, d: S.cx.getImageData(u.x, u.y, u.d.width, u.d.height) }); S.cx.putImageData(u.d, u.x, u.y); draw([u.x, u.y, u.d.width, u.d.height]); changed(); updUndo(); }
 $('bUndo').addEventListener('click', () => S && swap(S.undo, S.redo));
 $('bRedo').addEventListener('click', () => S && swap(S.redo, S.undo));
 function updUndo() { $('bUndo').disabled = !S || !S.undo.length; $('bRedo').disabled = !S || !S.redo.length; }
@@ -280,6 +307,7 @@ function endStroke(commit) { if (!live) return; const L = live;
 const ptrs = new Map(); let gest = null, pinch = null, lock = false;
 stage.addEventListener('pointerdown', e => {
   if (!S) return; stage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1 && !lock && picking) { gest = { x0: e.clientX, y0: e.clientY, pts: [toDoc(e.clientX, e.clientY)], started: false }; return; }
   if (ptrs.size === 1 && !lock) { gest = { x0: e.clientX, y0: e.clientY, t0: performance.now(), lt: performance.now(), lx: e.clientX, ly: e.clientY, pts: [toDoc(e.clientX, e.clientY)], started: false }; ringIcon(); showRing(e.clientX, e.clientY); }
   else if (ptrs.size === 2) {
     if (live) endStroke(false); gest = null; lock = true; hideRing();
@@ -288,6 +316,7 @@ stage.addEventListener('pointerdown', e => {
 });
 stage.addEventListener('pointermove', e => {
   if (!S || !ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (picking && !pinch) { hideRing(); return; }
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, r = stage.getBoundingClientRect();
     const s = Math.min(T.fit * 8, Math.max(T.fit * 0.7, pinch.T.s * d / pinch.d)), k = s / pinch.T.s;
@@ -309,6 +338,8 @@ function up(e) {
   if (ptrs.size === 0) lock = false;
   if (!gest) return; const g = gest; gest = null;
   if (e.type === 'pointercancel') { endStroke(false); return; }
+  if (picking) { pickColor(g.pts[0]); return; }
+  if (!g.started) { const st = hitStamp(g.pts[0]); if (st && typeof STAMP !== 'undefined') { STAMP.edit(st); return; } } // 찍은 스탬프를 누르면 다시 고를 수 있어요
   if (g.started) endStroke(true); else { startStroke(g.pts.slice(0, 1)); endStroke(true); } // 탭은 작은 점 하나
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
@@ -319,14 +350,15 @@ let saveT = 0;
 function changed() { S.dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 1500); }
 async function composite(maxSide) {
   const sc = maxSide ? Math.min(1, maxSide / Math.max(S.W, S.H)) : 1, w = Math.round(S.W * sc), h = Math.round(S.H * sc), c = E.mk(w, h), x = c.getContext('2d');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(S.col, 0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.drawImage(S.line, 0, 0, w, h); return c;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(S.col, 0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.drawImage(S.line, 0, 0, w, h); x.globalCompositeOperation = 'source-over';
+  if (S.stamps.length) drawStamps(x, sc); return c;
 }
 async function saveNow() {
   clearTimeout(saveT); if (!S || !S.dirty) return; S.dirty = false;
   try {
     const rec = S.rec; if (!S.id) { S.id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
     if (rec.kind === 'photo' && !rec.line) rec.line = await blobOf(S.line);
-    const out = { v: 1, id: S.id, kind: rec.kind, dojan: rec.dojan || null, name: rec.name, line: rec.kind === 'photo' ? rec.line : null, color: await blobOf(S.col), thumb: (await composite(320)).toDataURL('image/jpeg', 0.8), updated: Date.now() };
+    const out = { v: 1, id: S.id, kind: rec.kind, dojan: rec.dojan || null, name: rec.name, line: rec.kind === 'photo' ? rec.line : null, color: await blobOf(S.col), thumb: (await composite(320)).toDataURL('image/jpeg', 0.8), stamps: S.stamps.map(st => ({ src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend || 'source-over' })), updated: Date.now() };
     S.rec = out; await DB.put(out);
   } catch (e) { toast('이 화면에서는 저장이 안 돼요'); }
 }
@@ -477,5 +509,5 @@ window.__appBack = () => { if (!$('meSheet').hidden) { $('meSheet').hidden = tru
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
 // 스탬프(stamp.js)에서 쓰는 것들
-window.APPX = { get S() { return S; }, get T() { return T; }, stage, toDoc, clampR, pushUndo, draw, changed, toast, renderTools, applyT };
+window.APPX = { get S() { return S; }, get T() { return T; }, stage, toDoc, clampR, pushUndo, draw, changed, toast, renderTools, applyT, hitStamp, stampRect, cloneStamps, stampUndo };
 }

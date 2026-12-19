@@ -84,6 +84,8 @@ h2{font-size:19px;margin:26px 0 10px}
 #stampOv.below .sbar{bottom:auto;top:100%;transform:translate(-50%,14px)}
 #stampOv .sbtn{min-height:36px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 #stampOv .sbtn.ok{background:var(--acc);color:#fff}
+#stampOv .sbtn.del{color:#c8312b}
+#stampOv .sbtn[hidden]{display:none}
 #stampBox .seg{margin:6px 0 8px}
 .strow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;min-height:70px;align-items:center}
 .strow::-webkit-scrollbar{display:none}
@@ -212,7 +214,7 @@ h2{font-size:19px;margin:26px 0 10px}
     <button class="ib" id="bFit" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="bSave" aria-label="이미지로 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
   </div>
-  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div><div id="stampOv" hidden><div class="bx"><img alt=""><i class="hd"></i><i class="rot"></i></div><div class="sbar"><button class="sbtn" data-a="no">취소</button><button class="sbtn ok" data-a="ok">찍기</button></div></div></div>
+  <div id="stage"><div id="wrap"><canvas id="view"></canvas></div><div id="ring"><i></i><b></b></div><div id="szBig"></div><div id="stampOv" hidden><div class="bx"><img alt=""><i class="hd"></i><i class="rot"></i></div><div class="sbar"><button class="sbtn" data-a="no">취소</button><button class="sbtn del" data-a="del" hidden>지우기</button><button class="sbtn ok" data-a="ok">찍기</button></div></div></div>
   <div class="panel" id="panel">
     <button class="hide" id="bHide" aria-expanded="true"><i></i><span id="hideTxt">도구 숨기기</span></button>
     <div class="pbody">
@@ -285,12 +287,12 @@ h2{font-size:19px;margin:26px 0 10px}
 </div></div>
 
 <div id="toast" role="status"></div>
-<script src="catalog.js?v=1.8.0"></script>
-<script src="dojan.js?v=1.8.0"></script>
-<script src="engine.js?v=1.8.0"></script>
-<script src="photo.js?v=1.8.0"></script>
-<script src="app.js?v=1.8.0"></script>
-<script src="stamp.js?v=1.8.0"></script>
-<script src="save.js?v=1.8.0"></script>
+<script src="catalog.js?v=1.8.1"></script>
+<script src="dojan.js?v=1.8.1"></script>
+<script src="engine.js?v=1.8.1"></script>
+<script src="photo.js?v=1.8.1"></script>
+<script src="app.js?v=1.8.1"></script>
+<script src="stamp.js?v=1.8.1"></script>
+<script src="save.js?v=1.8.1"></script>
 </body>
 </html>

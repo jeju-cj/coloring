@@ -132,20 +132,40 @@ const STAMP = (() => {
     const bx = o.querySelector('.bx'); bx.style.width = w + 'px'; bx.style.height = h + 'px'; bx.style.transform = `translate(-50%,-50%) rotate(${a}rad)`;
     o.classList.toggle('below', y < 96); // 위쪽이 좁으면 버튼을 아래에
   }
+  function setBar(edit) { const o = ov(); o.querySelector('[data-a=ok]').textContent = edit ? '완료' : '찍기'; o.querySelector('[data-a=no]').hidden = !!edit; o.querySelector('[data-a=del]').hidden = !edit; }
   async function create(p) {
     const img = pick.make(), W = A.S.W, w = Math.max(30, W * pick.w * (pick.scale || 1)), h = w * img.height / img.width;
-    pend = { img, x: p[0], y: p[1], w, h, a: 0, blend: pick.blend }; const im = ov().querySelector('img'); im.src = img.toDataURL(); place();
+    pend = { img, x: p[0], y: p[1], w, h, a: 0, blend: pick.blend }; const im = ov().querySelector('img'); im.src = img.toDataURL(); setBar(false); place();
     $('stHint').textContent = '끌어서 옮기고, 모서리로 크기, 위 동그라미로 돌린 뒤 찍기를 눌러요. 두 손가락으로도 크기와 각도를 바꿀 수 있어요.';
   }
-  function commit() {
-    if (!pend || !A.S) { pend = null; if (ov()) ov().hidden = true; return; }
-    const p = pend; pend = null; ov().hidden = true;
-    const a = p.a || 0, bw = p.w * Math.abs(Math.cos(a)) + p.h * Math.abs(Math.sin(a)), bh = p.w * Math.abs(Math.sin(a)) + p.h * Math.abs(Math.cos(a));
-    const r = clampR([p.x - bw / 2 - 3, p.y - bh / 2 - 3, bw + 6, bh + 6]); if (!r) return;
-    pushUndo(r); const cx = A.S.cx; cx.save(); cx.globalCompositeOperation = p.blend; cx.translate(p.x, p.y); cx.rotate(a); cx.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h); cx.restore(); draw(r); changed();
-    toast('찍었어요');
+  // 이미 찍은 스탬프를 다시 골라요: 옮기기·크기·회전·지우기
+  function edit(st) {
+    if (!A.S) return; if (pend) commit(); if (!on) setOn(true);
+    pend = { img: st.img, src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend, id: st.id };
+    A.S.editId = st.id; draw(A.stampRect(st)); const im = ov().querySelector('img'); im.src = st.src; setBar(true); place();
+    $('stHint').textContent = '고른 스탬프를 옮기거나, 크기·각도를 바꾸거나, 지울 수 있어요. 다 되면 완료를 눌러요.';
   }
-  function cancel() { pend = null; ov().hidden = true; }
+  const rectOf = p => A.stampRect(p);
+  const union = (r1, r2) => { const x0 = Math.min(r1[0], r2[0]), y0 = Math.min(r1[1], r2[1]); return [x0, y0, Math.max(r1[0] + r1[2], r2[0] + r2[2]) - x0, Math.max(r1[1] + r1[3], r2[1] + r2[3]) - y0]; };
+  function commit() {
+    if (!pend || !A.S) { pend = null; if (ov()) ov().hidden = true; if (A.S) A.S.editId = null; return; }
+    const p = pend; pend = null; ov().hidden = true; const S = A.S;
+    if (p.id) {
+      const st = S.stamps.find(t => t.id === p.id); S.editId = null; if (!st) return;
+      const old = rectOf(st), same = ['x', 'y', 'w', 'h', 'a'].every(k => Math.abs((st[k] || 0) - (p[k] || 0)) < 0.01);
+      if (!same) { const before = A.cloneStamps(); Object.assign(st, { x: p.x, y: p.y, w: p.w, h: p.h, a: p.a }); A.stampUndo(before); changed(); }
+      draw(union(old, rectOf(st))); return;
+    }
+    const before = A.cloneStamps(), st = { id: 's' + Math.random().toString(36).slice(2, 9), img: p.img, src: p.src || p.img.toDataURL('image/png'), x: p.x, y: p.y, w: p.w, h: p.h, a: p.a || 0, blend: p.blend || 'source-over' };
+    S.stamps.push(st); A.stampUndo(before); draw(rectOf(st)); changed();
+    toast('찍었어요. 나중에 눌러서 다시 옮기거나 지울 수 있어요');
+  }
+  function cancel() { if (pend && pend.id && A.S) { const st = A.S.stamps.find(t => t.id === pend.id); A.S.editId = null; if (st) draw(rectOf(st)); } pend = null; ov().hidden = true; }
+  function remove() {
+    if (!pend) return; if (!pend.id) { cancel(); return; }
+    const S = A.S, i = S.stamps.findIndex(t => t.id === pend.id); if (i < 0) { cancel(); return; }
+    const before = A.cloneStamps(), r = rectOf(S.stamps[i]); S.stamps.splice(i, 1); S.editId = null; pend = null; ov().hidden = true; A.stampUndo(before); draw(r); changed(); toast('스탬프를 지웠어요');
+  }
   // 손가락 처리 (스탬프를 고른 동안만)
   const P = new Map(); let g = null;
   const local = q => { const a = -(pend.a || 0), dx = q[0] - pend.x, dy = q[1] - pend.y; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
@@ -161,11 +181,14 @@ const STAMP = (() => {
     const q = toDoc(e.clientX, e.clientY);
     if (pend) {
       const L = local(q), tol = 26 / A.T.s, ry = -pend.h / 2 - 44 / A.T.s;
-      if (Math.hypot(L[0], L[1] - ry) < tol * 1.1) { g = { k: 'rot' }; return true; }
-      if (Math.abs(L[0] - pend.w / 2) < tol && Math.abs(L[1] - pend.h / 2) < tol) { g = { k: 'size', w: pend.w, h: pend.h, d0: Math.hypot(q[0] - pend.x, q[1] - pend.y) }; return true; }
+      const inside = Math.abs(L[0]) <= pend.w / 2 && Math.abs(L[1]) <= pend.h / 2, dc = Math.hypot(L[0] - pend.w / 2, L[1] - pend.h / 2), inner = Math.min(pend.w, pend.h) * 0.3;
+      if (!inside && Math.hypot(L[0], L[1] - ry) < tol * 1.1) { g = { k: 'rot' }; return true; }
+      if (dc < tol && (!inside || dc < inner)) { g = { k: 'size', w: pend.w, h: pend.h, d0: Math.hypot(q[0] - pend.x, q[1] - pend.y) }; return true; }
       if (Math.abs(L[0]) < pend.w / 2 + tol / 2 && Math.abs(L[1]) < pend.h / 2 + tol / 2) { g = { k: 'move', dx: pend.x - q[0], dy: pend.y - q[1] }; return true; }
+      const other = A.hitStamp(q); if (other && other.id !== pend.id) { commit(); edit(other); g = { k: 'move', dx: other.x - q[0], dy: other.y - q[1] }; return true; }
       pend.x = q[0]; pend.y = q[1]; place(); g = { k: 'move', dx: 0, dy: 0 }; return true;
     }
+    { const other = A.hitStamp(q); if (other) { edit(other); g = { k: 'move', dx: other.x - q[0], dy: other.y - q[1] }; return true; } }
     if (!pick) { $('stHint').textContent = '먼저 아래에서 찍을 것을 골라요.'; g = null; return true; }
     create(q); g = { k: 'move', dx: 0, dy: 0 }; return true;
   }
@@ -228,8 +251,8 @@ const STAMP = (() => {
       ME = { ...draft }; saveMe(); $('meSheet').hidden = true; toast('내 설정을 저장했어요'); if (on && tab === 'seal') renderRow();
     };
     $('stTabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderRow(); } };
-    ov().querySelector('[data-a=ok]').onclick = commit; ov().querySelector('[data-a=no]').onclick = cancel;
+    ov().querySelector('[data-a=ok]').onclick = commit; ov().querySelector('[data-a=no]').onclick = cancel; ov().querySelector('[data-a=del]').onclick = remove;
   }
   initMe();
-  return { me: () => ME, setOn, get on() { return on; }, place, commit, cancel, openMe, seal, dates, EMO };
+  return { me: () => ME, setOn, get on() { return on; }, place, commit, cancel, edit, remove, openMe, seal, dates, EMO };
 })();
