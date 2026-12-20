@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.9.3'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.9.4'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -502,6 +502,7 @@ $('pGo').addEventListener('click', async () => {
 /* 앱 설치/업데이트: 새 버전이 오면 바로 적용 */
 // 릴리스노트: 새 버전을 올릴 때 맨 위에 한 줄 추가해요 (최신이 맨 위, x.y.0 은 굵게)
 const RELEASES = [
+  ["1.9.4", "12월 20일", "겨울 시즌에 하르방 가족의 크리스마스 도안 추가, 새해 일출 도안 막대·손 최종 모양 반영"],
   ["1.9.3", "12월 20일", "첫 화면 맨 아래에 릴리스노트 추가"],
   ["1.9.2", "12월 20일", "새해 일출 도안: 막대를 '복' 글자에 다시 잇고, 글자와 막대는 따로 칠하게"],
   ["1.9.1", "12월 20일", "새해 일출 도안: '복' 글자와 막대 칸 나누기"],

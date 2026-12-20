@@ -38,3 +38,6 @@ SOFTWARE.
 
 ## 새해 일출 도안 (dojan/newyear_sunrise.svg)
 앱 주인이 직접 찍은 사진을 보고 선으로 다시 그렸어요. "우리, 더 행복하자" 글씨는 Nanum Brush Script 글꼴 모양을 바탕으로 그렸어요.
+
+## 하르방 가족의 크리스마스 도안 (dojan/harubang_xmas.svg)
+앱 주인이 찍어 보낸 돌하르방 가족 사진을 보고 선으로 새로 그렸어요. 배경(트리·눈·전구)은 직접 그린 거예요.
