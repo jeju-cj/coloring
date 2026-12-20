@@ -100,7 +100,7 @@ const STAMP = (() => {
   const emoImg = svg => new Promise(res => { const i = new Image(); i.onload = () => { const c = mk(240, 240); c.getContext('2d').drawImage(i, 0, 0, 240, 240); res(c); }; i.src = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${svg}</svg>`], { type: 'image/svg+xml' })); });
 
   // ---------- 스탬프 패널 ----------
-  let on = false, tab = 'seal', pick = null, pend = null;
+  let on = false, tab = 'seal', pick = null, pend = null, look = { tint: '', fx: '' };
   const $ = id => document.getElementById(id);
   async function renderRow() {
     const row = $('stRow'); row.innerHTML = '';
@@ -132,17 +132,33 @@ const STAMP = (() => {
     const bx = o.querySelector('.bx'); bx.style.width = w + 'px'; bx.style.height = h + 'px'; bx.style.transform = `translate(-50%,-50%) rotate(${a}rad)`;
     o.classList.toggle('below', y < 96); // 위쪽이 좁으면 버튼을 아래에
   }
+  // 고른 스탬프의 미리보기 그림 (색·음영 포함)
+  function preview() {
+    if (!pend) return; const im = ov().querySelector('img'), lk = A.stampLook(pend);
+    if (lk) { im.src = lk.c.toDataURL(); Object.assign(im.style, { position: 'absolute', width: lk.sx * 100 + '%', height: lk.sy * 100 + '%', left: -(lk.sx - 1) * 50 + '%', top: -(lk.sy - 1) * 50 + '%' }); }
+    else { im.src = pend.src || pend.img.toDataURL(); Object.assign(im.style, { position: '', width: '', height: '', left: '', top: '' }); }
+  }
+  function showLook() {
+    [...$('stCol').children].forEach(b => b.setAttribute('aria-pressed', String((b.dataset.c || '') === (look.tint || ''))));
+    [...$('stFx').children].forEach(b => b.classList.toggle('sel', (b.dataset.f || '') === (look.fx || '')));
+  }
+  function setLook(k, v) {
+    look[k] = v; showLook(); if (!pend) return;
+    const S = A.S, st = pend.id && S.stamps.find(t => t.id === pend.id), old = st ? A.stampRect(st) : null;
+    pend[k] = v; pend._lk = null; preview();
+  }
   function setBar(edit) { const o = ov(); o.querySelector('[data-a=ok]').textContent = edit ? '완료' : '찍기'; o.querySelector('[data-a=no]').hidden = !!edit; o.querySelector('[data-a=del]').hidden = !edit; }
   async function create(p) {
     const img = pick.make(), W = A.S.W, w = Math.max(30, W * pick.w * (pick.scale || 1)), h = w * img.height / img.width;
-    pend = { img, x: p[0], y: p[1], w, h, a: 0, blend: pick.blend }; const im = ov().querySelector('img'); im.src = img.toDataURL(); setBar(false); place();
+    pend = { img, x: p[0], y: p[1], w, h, a: 0, blend: pick.blend, tint: look.tint, fx: look.fx }; preview(); setBar(false); place();
     $('stHint').textContent = '끌어서 옮기고, 모서리로 크기, 위 동그라미로 돌린 뒤 찍기를 눌러요. 두 손가락으로도 크기와 각도를 바꿀 수 있어요.';
   }
   // 이미 찍은 스탬프를 다시 골라요: 옮기기·크기·회전·지우기
   function edit(st) {
     if (!A.S) return; if (pend) commit(); if (!on) setOn(true);
-    pend = { img: st.img, src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend, id: st.id };
-    A.S.editId = st.id; draw(A.stampRect(st)); const im = ov().querySelector('img'); im.src = st.src; setBar(true); place();
+    pend = { img: st.img, src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend, id: st.id, tint: st.tint || '', fx: st.fx || '' };
+    look = { tint: pend.tint, fx: pend.fx }; showLook();
+    A.S.editId = st.id; draw(A.stampRect(st)); preview(); setBar(true); place();
     $('stHint').textContent = '고른 스탬프를 옮기거나, 크기·각도를 바꾸거나, 지울 수 있어요. 다 되면 완료를 눌러요.';
   }
   const rectOf = p => A.stampRect(p);
@@ -152,11 +168,11 @@ const STAMP = (() => {
     const p = pend; pend = null; ov().hidden = true; const S = A.S;
     if (p.id) {
       const st = S.stamps.find(t => t.id === p.id); S.editId = null; if (!st) return;
-      const old = rectOf(st), same = ['x', 'y', 'w', 'h', 'a'].every(k => Math.abs((st[k] || 0) - (p[k] || 0)) < 0.01);
-      if (!same) { const before = A.cloneStamps(); Object.assign(st, { x: p.x, y: p.y, w: p.w, h: p.h, a: p.a }); A.stampUndo(before); changed(); }
+      const old = rectOf(st), same = ['x', 'y', 'w', 'h', 'a'].every(k => Math.abs((st[k] || 0) - (p[k] || 0)) < 0.01) && (st.tint || '') === (p.tint || '') && (st.fx || '') === (p.fx || '');
+      if (!same) { const before = A.cloneStamps(); Object.assign(st, { x: p.x, y: p.y, w: p.w, h: p.h, a: p.a, tint: p.tint || '', fx: p.fx || '', _lk: null }); A.stampUndo(before); changed(); }
       draw(union(old, rectOf(st))); return;
     }
-    const before = A.cloneStamps(), st = { id: 's' + Math.random().toString(36).slice(2, 9), img: p.img, src: p.src || p.img.toDataURL('image/png'), x: p.x, y: p.y, w: p.w, h: p.h, a: p.a || 0, blend: p.blend || 'source-over' };
+    const before = A.cloneStamps(), st = { id: 's' + Math.random().toString(36).slice(2, 9), img: p.img, src: p.src || p.img.toDataURL('image/png'), x: p.x, y: p.y, w: p.w, h: p.h, a: p.a || 0, blend: p.blend || 'source-over', tint: p.tint || '', fx: p.fx || '' };
     S.stamps.push(st); A.stampUndo(before); draw(rectOf(st)); changed();
     toast('찍었어요. 나중에 눌러서 다시 옮기거나 지울 수 있어요');
   }
@@ -250,6 +266,9 @@ const STAMP = (() => {
       }
       ME = { ...draft }; saveMe(); $('meSheet').hidden = true; toast('내 설정을 저장했어요'); if (on && tab === 'seal') renderRow();
     };
+    $('stCol').onclick = e => { const b = e.target.closest('button'); if (b) setLook('tint', b.dataset.c || ''); };
+    $('stFx').onclick = e => { const b = e.target.closest('button'); if (b) setLook('fx', b.dataset.f || ''); };
+    showLook();
     $('stTabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderRow(); } };
     ov().querySelector('[data-a=ok]').onclick = commit; ov().querySelector('[data-a=no]').onclick = cancel; ov().querySelector('[data-a=del]').onclick = remove;
   }

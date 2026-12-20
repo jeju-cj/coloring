@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.10.0'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
+const APP_VERSION = '1.10.1'; // 고칠 때마다 sw.js VERSION, index.html ?v= 도 같이 올려요
 {
 const ITEM = {}; for (const c of CATALOG) for (const it of c.items) ITEM[it.id] = { ...it, cat: c.id };
 const PAL = [['흰색','#f7f6ee'],['크림','#fdf6b0'],['레몬','#ffeb4f'],['노랑','#fed52c'],['개나리','#f5be1a'],['황토','#d39a2c'],['귤색','#fb9d3a'],['주황','#f07838'],['살구','#f5a683'],['다홍','#e2553a'],
@@ -238,12 +238,28 @@ function flush() {
   if (S.stamps.length) { vx.save(); vx.beginPath(); vx.rect(x, y, w, h); vx.clip(); drawStamps(vx, 1, S.editId); vx.restore(); }
 }
 /* 찍은 스탬프: 그림과 따로 떠 있어서, 다시 눌러 옮기거나 지울 수 있어요 (지우개는 스탬프를 건드리지 않아요) */
-function drawStamps(ctx, k = 1, skip = null) {
-  for (const st of S.stamps) { if (st.id === skip || !st.img) continue; ctx.save(); ctx.globalCompositeOperation = st.blend || 'source-over'; ctx.translate(st.x * k, st.y * k); ctx.rotate(st.a || 0); ctx.drawImage(st.img, -st.w * k / 2, -st.h * k / 2, st.w * k, st.h * k); ctx.restore(); }
+// 스탬프 색·음영: 원래 그림 대신 색을 입히거나(tint) 흰 테두리·그림자(fx)를 두른 그림을 만들어 둬요
+function stampLook(st) {
+  if (!st || !st.img || (!st.tint && !st.fx)) return null;
+  const key = (st.tint || '') + '|' + (st.fx || '');
+  if (st._lk && st._lk.key === key && st._lk.img === st.img) return st._lk;
+  const im = st.img, iw = im.width || im.naturalWidth, ih = im.height || im.naturalHeight, pad = Math.round(Math.max(iw, ih) * 0.09);
+  const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const sil = col => { const c = mkc(iw, ih), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, iw, ih); return c; };
+  const base = st.tint ? sil(st.tint) : im, c = mkc(iw + pad * 2, ih + pad * 2), x = c.getContext('2d');
+  if (st.fx === 'halo') { const w = sil(st.tint && /^#f/i.test(st.tint) ? '#222' : '#fff'), r = pad * 0.55; for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8; x.drawImage(w, pad + r * Math.cos(t), pad + r * Math.sin(t)); } }
+  if (st.fx === 'shadow') { x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = pad * 0.55; x.shadowOffsetX = pad * 0.18; x.shadowOffsetY = pad * 0.28; }
+  x.drawImage(base, pad, pad);
+  st._lk = { key, img: im, c, sx: c.width / iw, sy: c.height / ih };
+  return st._lk;
 }
-function stampRect(st) { const a = st.a || 0, bw = st.w * Math.abs(Math.cos(a)) + st.h * Math.abs(Math.sin(a)), bh = st.w * Math.abs(Math.sin(a)) + st.h * Math.abs(Math.cos(a)); return [st.x - bw / 2 - 3, st.y - bh / 2 - 3, bw + 6, bh + 6]; }
+function drawStamps(ctx, k = 1, skip = null) {
+  for (const st of S.stamps) { if (st.id === skip || !st.img) continue; const lk = stampLook(st); ctx.save(); ctx.globalCompositeOperation = lk ? 'source-over' : (st.blend || 'source-over'); ctx.translate(st.x * k, st.y * k); ctx.rotate(st.a || 0);
+    if (lk) ctx.drawImage(lk.c, -st.w * lk.sx * k / 2, -st.h * lk.sy * k / 2, st.w * lk.sx * k, st.h * lk.sy * k); else ctx.drawImage(st.img, -st.w * k / 2, -st.h * k / 2, st.w * k, st.h * k); ctx.restore(); }
+}
+function stampRect(st) { const a = st.a || 0, e = (st.tint || st.fx) ? 1.3 : 1, bw = (st.w * Math.abs(Math.cos(a)) + st.h * Math.abs(Math.sin(a))) * e, bh = (st.w * Math.abs(Math.sin(a)) + st.h * Math.abs(Math.cos(a))) * e; return [st.x - bw / 2 - 3, st.y - bh / 2 - 3, bw + 6, bh + 6]; }
 function hitStamp(p, tol = 0) { for (let i = S.stamps.length - 1; i >= 0; i--) { const st = S.stamps[i], a = -(st.a || 0), dx = p[0] - st.x, dy = p[1] - st.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= st.w / 2 + tol && Math.abs(ly) <= st.h / 2 + tol) return st; } return null; }
-const cloneStamps = () => S.stamps.map(st => ({ ...st }));
+const cloneStamps = () => S.stamps.map(st => ({ ...st, _lk: null }));
 function stampUndo(before) { S.undo.push({ k: 'st', st: before }); if (S.undo.length > 40) S.undo.shift(); S.redo = []; updUndo(); }
 function redrawAll() { draw([0, 0, S.W, S.H]); }
 
@@ -363,7 +379,7 @@ async function saveNow() {
   try {
     const rec = S.rec; if (!S.id) { S.id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
     if (rec.kind === 'photo' && !rec.line) rec.line = await blobOf(S.line);
-    const out = { v: 1, id: S.id, kind: rec.kind, dojan: rec.dojan || null, name: rec.name, line: rec.kind === 'photo' ? rec.line : null, color: await blobOf(S.col), thumb: (await composite(320)).toDataURL('image/jpeg', 0.8), stamps: S.stamps.map(st => ({ src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend || 'source-over' })), updated: Date.now() };
+    const out = { v: 1, id: S.id, kind: rec.kind, dojan: rec.dojan || null, name: rec.name, line: rec.kind === 'photo' ? rec.line : null, color: await blobOf(S.col), thumb: (await composite(320)).toDataURL('image/jpeg', 0.8), stamps: S.stamps.map(st => ({ src: st.src, x: st.x, y: st.y, w: st.w, h: st.h, a: st.a || 0, blend: st.blend || 'source-over', tint: st.tint || '', fx: st.fx || '' })), updated: Date.now() };
     S.rec = out; await DB.put(out);
   } catch (e) { toast('이 화면에서는 저장이 안 돼요'); }
 }
@@ -507,6 +523,7 @@ $('pGo').addEventListener('click', async () => {
 /* 앱 설치/업데이트: 새 버전이 오면 바로 적용 */
 // 릴리스노트: 새 버전을 올릴 때 맨 위에 한 줄 추가해요 (최신이 맨 위, x.y.0 은 굵게)
 const RELEASES = [
+  ["1.10.1", "12월 20일", "스탬프 색(6가지)과 음영(테두리·그림자) 바꾸기, 찍은 스탬프도 다시 눌러 바꾸기"],
   ["1.10.0", "12월 20일", "애플 느낌 디자인: 그룹 목록 첫 화면, 겨울 시즌 큰 카드, 반투명 막대·도구판, 다크 모드 정리"],
   ["1.9.4", "12월 20일", "겨울 시즌에 하르방 가족의 크리스마스 도안 추가, 새해 일출 도안 막대·손 최종 모양 반영"],
   ["1.9.3", "12월 20일", "첫 화면 맨 아래에 릴리스노트 추가"],
@@ -567,5 +584,5 @@ window.__appBack = () => { if (!$('rnSheet').hidden) { $('rnSheet').hidden = tru
 window.__appSave = () => { saveNow(); };
 window.__app = { openEditor, tapFill: p => tapFill(p), get S() { return S; } };
 // 스탬프(stamp.js)에서 쓰는 것들
-window.APPX = { get S() { return S; }, get T() { return T; }, stage, toDoc, clampR, pushUndo, draw, changed, toast, renderTools, applyT, hitStamp, stampRect, cloneStamps, stampUndo };
+window.APPX = { get S() { return S; }, get T() { return T; }, stage, toDoc, clampR, pushUndo, draw, changed, toast, renderTools, applyT, hitStamp, stampRect, cloneStamps, stampUndo, stampLook };
 }
