@@ -1,7 +1,7 @@
 // 앱 파일을 폰에 담아 두고(오프라인용), 인터넷이 되면 항상 서버에서 새 파일을 먼저 받아요.
-const VERSION = '1.9.4';
+const VERSION = '1.10.0';
 const CACHE = 'coloring-' + VERSION;
-const CORE = ['./', 'index.html', 'app.js', 'stamp.js', 'save.js', 'fonts/seal.css', 'fonts/brush.css', 'engine.js', 'photo.js', 'lineart.js', 'teed.bin', 'dojan.js', 'catalog.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const CORE = ['./', 'index.html', 'app.js', 'stamp.js', 'save.js', 'ios.css', 'fonts/seal.css', 'fonts/brush.css', 'engine.js', 'photo.js', 'lineart.js', 'teed.bin', 'dojan.js', 'catalog.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))
   .then(() => { // 도안 그림도 미리 받아 두기 (실패해도 설치는 계속)
     return fetch('catalog.js?v=' + VERSION, { cache: 'reload' }).then(r => r.text()).then(t => { const dv = (t.match(/DOJAN_VER = '([^']+)'/) || [])[1] || '1';
